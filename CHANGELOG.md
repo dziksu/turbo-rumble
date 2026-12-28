@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.8.3](https://github.com/dziksu/turbo-rumble/compare/v1.8.2...v1.8.3) (2026-12-28)
+
+### Tests
+
+- **rooms:** wait for the transferred admin instead of the first snapshot ([2611c2f](https://github.com/dziksu/turbo-rumble/commit/2611c2f04b2066e8f8e9800fa699fbc4bc38cec1))
+
 ## [1.8.2](https://github.com/dziksu/turbo-rumble/compare/v1.8.1...v1.8.2) (2026-12-28)
 
 ### Bug Fixes
