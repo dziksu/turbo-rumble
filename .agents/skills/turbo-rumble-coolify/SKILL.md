@@ -9,7 +9,7 @@ Locate the `turbo-rumble` repository and read `docs/COOLIFY.md` for the current 
 
 ## Verify before release
 
-Use `Dockerfile` as the Coolify build pack, repository root as context, and internal port 4317. The multi-stage image runs Node 24 as UID/GID 1000; it contains built assets and production dependencies. Local `compose.yaml` is a rehearsal, not the Coolify production resource definition.
+Use `Dockerfile` as the Coolify build pack, repository root as context, and internal port 4317. The multi-stage image runs Node 26 as UID/GID 1000; it contains built assets and production dependencies. Local `compose.yaml` is a rehearsal, not the Coolify production resource definition.
 
 - `DATA_DIR=/app/data` requires a persistent volume at `/app/data` writable by UID 1000. Never replace it with a temporary container filesystem or copy a local developer database into the image.
 - Set `PUBLIC_URL` to the actual HTTPS origin; verify that QR opens that origin on a phone. No credentials, subpath or query string in this value.

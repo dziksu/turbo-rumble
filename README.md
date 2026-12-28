@@ -12,7 +12,7 @@ Create a room on the shared screen, then scan its QR code or enter the room code
 
 ## Run locally
 
-Requirements: **Node.js 24.15 or newer** and npm.
+Requirements: **Node.js 26.13 or newer** and npm.
 
 ```sh
 npm ci

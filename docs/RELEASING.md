@@ -1,6 +1,6 @@
 # Local releases
 
-Run releases on **main**, locally, with Node.js **24.15 or newer** and the existing Git SSH login for `origin`. There is no release workflow in CI or Coolify and no npm package publication. Coolify builds the version already recorded in Git.
+Run releases on **main**, locally, with Node.js **26.13 or newer** and the existing Git SSH login for `origin`. There is no release workflow in CI or Coolify and no npm package publication. Coolify builds the version already recorded in Git.
 
 Review and stage the intended files explicitly, then run one command instead of a manual commit/push:
 

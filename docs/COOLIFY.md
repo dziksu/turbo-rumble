@@ -94,4 +94,4 @@ Rollback kodu polega na ponownym uruchomieniu poprzedniego obrazu/revision w Coo
 - [Coolify: Health Checks](https://coolify.io/docs/applications/configuration/health-checks)
 - [Coolify: Build and Deployment Model](https://coolify.io/docs/core/build-deployment-model)
 - [Express: Behind Proxies](https://expressjs.com/en/guide/behind-proxies/)
-- [Node 24: SQLite backup](https://nodejs.org/download/release/latest-v24.x/docs/api/sqlite.html)
+- [Node 26: SQLite backup](https://nodejs.org/download/release/latest-v26.x/docs/api/sqlite.html)

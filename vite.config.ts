@@ -16,7 +16,11 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 700,
-    rollupOptions: { output: { manualChunks: { three: ['three'] } } },
+    rolldownOptions: {
+      output: {
+        codeSplitting: { groups: [{ name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/ }] },
+      },
+    },
   },
   server: { host: '0.0.0.0' },
 });

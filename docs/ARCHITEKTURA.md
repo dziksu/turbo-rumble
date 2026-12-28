@@ -27,6 +27,8 @@ Telefon wysyła `left`, `right`, `seq` i `actionSeq` co około 33 ms oraz po zmi
 
 Rapier działa na serwerze w kroku 0,02 s. Jest to pętla oparta na zegarze Node, bez nadrabiania nieograniczonej liczby kroków po przeciążeniu. Przy dużym obciążeniu czas gry może zwalniać; maksymalna liczba pokoi nie jest deklaracją przetestowanej wydajności. Migawki trafiają do klientów co dwa kroki, a Three.js interpoluje grafikę lokalnie. Nazwy graczy w tabelach są wstawiane przez `textContent`.
 
+Od Rapiera 0.20 domyślny zasięg przewidywania kontaktów wzrósł z 0,002 do 0,02 m i auta traciły na barierkach większość prędkości zamiast się po nich ślizgać. `CONTACT_PREDICTION_METRES` w `shared/rules.ts` przywraca 0,002 m; pilnuje tego test otarcia o barierkę. Pozostałe zderzenia korzystają z nowego solvera.
+
 `Race` zachowuje publiczny interfejs używany przez testy fizyki. Funkcje broni korzystają z tej samej instancji świata, bez drugiej symulacji. Człowiek sam skręca; automatyczny jest tylko gaz. Bot ma osobną pomoc w podążaniu po torze. Parametry progresywnego skrętu i driftu wyznacza `drivingControl`; fizyczne kontakty kół należą do `VehiclePhysics`.
 
 ## Pomoc w doganianiu

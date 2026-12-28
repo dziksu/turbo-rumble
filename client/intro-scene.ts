@@ -47,7 +47,7 @@ export class IntroScene {
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = T.PCFShadowMap;
     container.append(this.renderer.domElement);
     this.scene.add(new T.AmbientLight('#ffe6cf', 0.25));
     this.scene.add(new T.HemisphereLight('#fff4dd', '#b17e63', 2.1));

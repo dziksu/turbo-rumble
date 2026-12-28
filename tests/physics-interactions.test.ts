@@ -273,3 +273,63 @@ for (const [index, ramp] of RAMPS.entries())
         r.dispose();
       }
     });
+
+for (const mapId of ['desert', 'volcano'] as const)
+  test(`${mapId}: a glancing guardrail hit slides along instead of stopping the car`, () => {
+    const speeds: number[] = [];
+    for (let k = 0; k < 12; k++) {
+      const r = new Race(67, { mapId, lapLimit: 9, winningScore: 50 });
+      try {
+        for (let i = 0; i < 2; i++)
+          r.addDriver({
+            id: 'p' + i,
+            name: 'P' + i,
+            slot: i,
+            bot: false,
+            ready: true,
+            connected: true,
+            wins: 0,
+          });
+        r.start();
+        r.phase = 'racing';
+        r.roundStart = r.tick;
+        r.pickupUntil.fill(Infinity);
+        const clear = (s: number) =>
+          [0, 6, 12, 18, 24].every((d) => r.track.hasGuardrail(s + d) && !r.track.isGap(s + d)) &&
+          r.track.OBSTACLES.every((o) => o.s < s - 5 || o.s > s + 29);
+        const limit = r.track.TRACK_LENGTH - 60;
+        let s = (k * 71.3) % limit,
+          tries = 0;
+        while (!clear(s) && tries++ < limit) s = (s + 1) % limit;
+        assert.ok(clear(s), 'a guarded section exists');
+        const side = k % 2 ? 1 : -1,
+          at = r.track.trackAt(s),
+          yaw = at.yaw + side * 0.45;
+        const place = (id: string, progress: number, lateral: number) => {
+          const c = r.cars.get(id)!,
+            a = r.track.trackAt(progress),
+            p = a.p.clone().addScaledVector(a.n, lateral);
+          c.progress = progress;
+          c.invulnerableUntil = 100000;
+          c.body.setTranslation({ x: p.x, y: r.track.surfaceHeight(p) + 0.55, z: p.z }, true);
+          return c;
+        };
+        r.cameraProgress = s;
+        const car = place('p0', s, side * (at.width - 2.5));
+        const other = place('p1', s + 30, 0);
+        car.body.setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw), true);
+        car.body.setLinvel({ x: Math.sin(yaw) * 20, y: 0, z: Math.cos(yaw) * 20 }, true);
+        for (let i = 0; i < 30; i++) {
+          r.step();
+          other.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        }
+        assert.ok(car.alive);
+        const v = car.body.linvel();
+        speeds.push(Math.hypot(v.x, v.z));
+      } finally {
+        r.dispose();
+      }
+    }
+    const average = speeds.reduce((sum, speed) => sum + speed, 0) / speeds.length;
+    assert.ok(average > 19, `average speed after contact ${average}`);
+  });

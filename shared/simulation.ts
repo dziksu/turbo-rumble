@@ -8,6 +8,7 @@ import { isInput } from './protocol.ts';
 import {
   PHYSICS_STEP_SECONDS as DT,
   CAR_MASS as MASS,
+  CONTACT_PREDICTION_METRES,
   VEHICLE_RIDE_HEIGHT,
   MAX_PLAYERS,
   STARTING_SCORE,
@@ -85,6 +86,7 @@ export class Race {
     this.seed = seed;
     this.world = new RAPIER.World({ x: 0, y: -30, z: 0 });
     this.world.timestep = DT;
+    this.world.integrationParameters.normalizedPredictionDistance = CONTACT_PREDICTION_METRES;
     const road = this.track.roadGeometry(this.track.ROAD_WIDTH + 0.65);
     this.world.createCollider(
       RAPIER.ColliderDesc.trimesh(

@@ -40,6 +40,8 @@ function fixture(mapId: MapId = 'desert', bot = false) {
   race.roundStart = race.tick;
   race.cameraProgress = progress;
   race.pickupUntil.fill(Infinity);
+  // A loose log on the forest straight would test a collision instead of the frost.
+  for (const body of race.obstacleBodies.values()) body.setEnabled(false);
   const at = race.track.trackAt(progress);
   for (const car of race.cars.values()) {
     const p = at.p.clone().addScaledVector(at.n, car.slot ? 5 : -3);

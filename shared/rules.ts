@@ -14,6 +14,9 @@ export const FINAL_RESULTS_TICKS = 5 * PHYSICS_HZ;
 export const STALE_INPUT_TICKS = 12;
 export const DISCONNECTED_PLAYER_TICKS = 2 * PHYSICS_HZ;
 
+/** Rapier 0.20+ defaults to 0.02 m, which makes cars snag on guardrails instead of sliding along them. */
+export const CONTACT_PREDICTION_METRES = 0.002;
+
 export const CAR_MASS = 200;
 export const VEHICLE_RIDE_HEIGHT = 0.69;
 
