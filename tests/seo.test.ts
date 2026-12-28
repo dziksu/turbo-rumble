@@ -5,7 +5,13 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { createGameServer } from '../server/app.ts';
 import { loadConfig } from '../server/config.ts';
-import { SITE_URL, SOCIAL_IMAGE_PATH } from '../shared/site-metadata.ts';
+import {
+  SITE_URL,
+  SOCIAL_IMAGE_PATH,
+  pageMetadata,
+  renderPageHtml,
+} from '../shared/site-metadata.ts';
+import { LANGUAGE_CODES } from '../shared/languages.ts';
 
 test('crawlers receive page content, canonical metadata and the real social image without JavaScript', async () => {
   const folder = mkdtempSync(resolve(tmpdir(), 'turbo-seo-'));
@@ -33,7 +39,7 @@ test('crawlers receive page content, canonical metadata and the real social imag
     });
     const html = await response.text();
     assert.equal(response.status, 200);
-    assert.match(html, /<h1>Turbo Rumble — Free Multiplayer Browser Racing<\/h1>/);
+    assert.match(html, /<h1>Turbo Rumble: free racing game for 2 to 8 players<\/h1>/);
     assert.match(html, /phones as controllers/i);
     assert.equal((html.match(/rel="canonical"/g) ?? []).length, 1);
     assert.ok(html.includes(`rel="canonical" href="${SITE_URL}/"`));
@@ -65,7 +71,7 @@ test('crawlers receive page content, canonical metadata and the real social imag
     assert.deepEqual(dimensions, [1200, 630]);
     for (const [path, title] of [
       ['/author', 'Benjamin Rast'],
-      ['/credits', 'Credits &amp; Licenses'],
+      ['/credits', 'credits and licenses'],
     ]) {
       const page = await fetch(base + path);
       const body = await page.text();
@@ -107,5 +113,15 @@ test('crawlers receive page content, canonical metadata and the real social imag
   } finally {
     await server.close();
     rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('page titles, descriptions and content use no dash as punctuation in any language', () => {
+  for (const path of ['/', '/author', '/credits', '/stats', '/room/ABC234', '/nothing-here']) {
+    assert.doesNotMatch(renderPageHtml(readFileSync('index.html', 'utf8'), path), /[–—]/, path);
+    for (const language of LANGUAGE_CODES) {
+      const page = pageMetadata(path, language);
+      assert.doesNotMatch(`${page.title} ${page.description}`, /[–—]/, `${language} ${path}`);
+    }
   }
 });

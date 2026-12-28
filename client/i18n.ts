@@ -5,13 +5,13 @@ import {
   translate,
   countText,
   type CountKind,
-  type Language,
   type Message,
   type Values,
 } from './i18n/messages.ts';
 import type { Weapon } from '../shared/types.ts';
 import { WEAPONS } from '../shared/types.ts';
 import { pageMetadata } from '../shared/site-metadata.ts';
+import { LANGUAGES, LANGUAGE_CODES, type Language } from '../shared/languages.ts';
 
 const STORAGE_KEY = 'turbo:language';
 let language: Language = 'en';
@@ -44,7 +44,6 @@ function updateDocument() {
     ['meta[property="og:title"]', meta.title],
     ['meta[property="og:description"]', meta.description],
     ['meta[property="og:locale"]', meta.locale],
-    ['meta[property="og:locale:alternate"]', language === 'en' ? 'pl_PL' : 'en_US'],
     ['meta[property="og:image:alt"]', meta.imageAlt],
     ['meta[name="twitter:title"]', meta.title],
     ['meta[name="twitter:description"]', meta.description],
@@ -107,13 +106,14 @@ export function mountLanguageSwitch(root: HTMLElement) {
   picker.className = 'language-switch';
   const select = document.createElement('select');
   select.className = 'button language-select';
-  select.innerHTML =
-    '<option value="en" lang="en">English</option><option value="pl" lang="pl">Polski</option>';
+  select.innerHTML = LANGUAGE_CODES.map(
+    (code) => `<option value="${code}" lang="${code}">${LANGUAGES[code].name}</option>`,
+  ).join('');
   picker.append(select);
   bar.append(picker);
   select.onchange = () => setLanguage(parseLanguage(select.value));
   const render = () => {
-    select.setAttribute('aria-label', language === 'en' ? 'Language' : 'Język');
+    select.setAttribute('aria-label', t('Język'));
     select.value = language;
   };
   const stopText = bindTranslations(root),

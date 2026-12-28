@@ -7,19 +7,31 @@ import {
   parseLanguage,
   translate,
 } from '../client/i18n/messages.ts';
+import { DE } from '../client/i18n/de.ts';
+import { ES } from '../client/i18n/es.ts';
+import { FR } from '../client/i18n/fr.ts';
+import { LANGUAGE_CODES } from '../shared/languages.ts';
 
-test('first visit and unsupported saved languages use English; Polish is explicit', () => {
-  for (const saved of [null, undefined, '', 'de', 'PL', {}, 1])
+const DICTIONARIES = { en: EN, de: DE, es: ES, fr: FR };
+
+test('first visit and unsupported saved languages use English; others are explicit', () => {
+  for (const saved of [null, undefined, '', 'it', 'PL', 'toString', {}, 1])
     assert.equal(parseLanguage(saved), 'en');
-  assert.equal(parseLanguage('pl'), 'pl');
+  for (const code of LANGUAGE_CODES) assert.equal(parseLanguage(code), code);
+  assert.equal(translate('Stwórz pokój', 'de'), 'Raum erstellen');
+  assert.equal(translate('Stwórz pokój', 'es'), 'Crear una sala');
+  assert.equal(translate('Stwórz pokój', 'fr'), 'Créer une salle');
   assert.equal(translate('Stwórz pokój', 'en'), 'Create a room');
   assert.equal(translate('Stwórz pokój', 'pl'), 'Stwórz pokój');
 });
-test('both languages retain the same dynamic placeholders', () => {
+test('every language has all messages and retains the same dynamic placeholders', () => {
   const tokens = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
-  for (const [source, english] of Object.entries(EN)) {
-    assert.ok(english.trim(), source);
-    assert.deepEqual(tokens(english), tokens(source), source);
+  for (const [code, dictionary] of Object.entries(DICTIONARIES)) {
+    assert.deepEqual(Object.keys(dictionary).sort(), Object.keys(EN).sort(), code);
+    for (const [source, text] of Object.entries(dictionary)) {
+      assert.ok(text.trim(), `${code}: ${source}`);
+      assert.deepEqual(tokens(text), tokens(source), `${code}: ${source}`);
+    }
   }
 });
 test('names and codes are inserted literally, including braces and replacement metacharacters', () => {
@@ -76,9 +88,15 @@ test('counts follow English and Polish plural rules', () => {
   assert.deepEqual(both('inRounds', 1), ['in 1 round', 'w 1 rundzie']);
   assert.deepEqual(both('inRounds', 4), ['in 4 rounds', 'w 4 rundach']);
 });
+test('counts follow German, Spanish and French plural rules', () => {
+  assert.equal(countText('points', 1, 'de'), '1 Punkt');
+  assert.equal(countText('inRounds', 3, 'de'), 'in 3 Läufen');
+  assert.equal(countText('laps', 1, 'es'), '1 vuelta');
+  assert.equal(countText('laps', 5, 'es'), '5 vueltas');
+  assert.equal(countText('points', 0, 'fr'), '0 point');
+  assert.equal(countText('inRounds', 2, 'fr'), 'en 2 manches');
+});
 test('no interface text uses a dash as punctuation', () => {
-  for (const [source, english] of Object.entries(EN)) {
-    assert.doesNotMatch(source, /[–—]/, source);
-    assert.doesNotMatch(english, /[–—]/, english);
-  }
+  for (const dictionary of Object.values(DICTIONARIES))
+    for (const text of Object.entries(dictionary).flat()) assert.doesNotMatch(text, /[–—]/, text);
 });

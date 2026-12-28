@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Turbo Rumble press kit source</title>
+    <!-- Open with #cover (1920 × 1080), #square (1080 × 1080), #icon or #icon-orange (1024 × 1024). -->
+    <style>
+      @font-face {
+        font-family: Bungee;
+        src: url('/node_modules/@fontsource/bungee/files/bungee-latin-400-normal.woff2')
+          format('woff2');
+      }
+      @font-face {
+        font-family: Space;
+        src: url('/node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2')
+          format('woff2');
+        font-weight: 700;
+      }
+      body {
+        margin: 0;
+        background: #172536;
+      }
+      section {
+        display: none;
+        position: relative;
+        overflow: hidden;
+        box-sizing: border-box;
+        color: #fff;
+        font: 700 40px/1.35 Space;
+      }
+      section:target {
+        display: block;
+      }
+      .art {
+        position: absolute;
+        max-width: none;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+      }
+      .brand svg {
+        width: 104px;
+        border-radius: 24px;
+        background: #ffc44a;
+        fill: #172536;
+      }
+      .brand img {
+        height: 94px;
+      }
+      h1 {
+        margin: 0;
+        font: 400 100px/1.05 Bungee;
+      }
+      p {
+        margin: 0;
+      }
+      #cover {
+        width: 1920px;
+        height: 1080px;
+      }
+      #cover .art {
+        width: 1920px;
+      }
+      #cover::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(14deg, rgb(6 16 26 / 92%) 24%, rgb(6 16 26 / 0%) 56%);
+      }
+      #cover .copy {
+        position: absolute;
+        z-index: 1;
+        left: 84px;
+        bottom: 72px;
+      }
+      #cover .brand img {
+        filter: brightness(0) invert(1);
+      }
+      #cover h1 {
+        margin: 34px 0 20px;
+        color: #ffc44a;
+      }
+      #square {
+        width: 1080px;
+        height: 1080px;
+        color: #172536;
+      }
+      #square .art {
+        height: 830px;
+        right: -60px;
+        top: 0;
+      }
+      #square .copy {
+        position: absolute;
+        inset: 600px 0 0;
+        padding: 128px 60px 0;
+        background: #ffc44a;
+        clip-path: polygon(0 100px, 100% 0, 100% 100%, 0 100%);
+      }
+      #square h1 {
+        font-size: 82px;
+      }
+      #square p {
+        margin-top: 20px;
+        font-size: 35px;
+      }
+      #square .brand {
+        position: absolute;
+        left: 48px;
+        top: 44px;
+        padding: 18px 28px 18px 18px;
+        border-radius: 30px;
+        background: #ffc44a;
+      }
+      #square .brand svg {
+        width: 84px;
+        border-radius: 20px;
+        background: #172536;
+        fill: #ffc44a;
+      }
+      #square .brand img {
+        height: 76px;
+      }
+      #icon,
+      #icon-orange {
+        width: 1024px;
+        height: 1024px;
+      }
+      /* Square crops of the menu illustrations, scaled to the icon size. */
+      #icon .art {
+        width: calc(1672px * 1024 / 490);
+        left: calc(-650px * 1024 / 490);
+        top: calc(-55px * 1024 / 490);
+      }
+      #icon-orange .art {
+        width: calc(1672px * 1024 / 580);
+        left: calc(-690px * 1024 / 580);
+        top: calc(-175px * 1024 / 580);
+      }
+    </style>
+  </head>
+  <body>
+    <section id="cover">
+      <img class="art" src="/assets/cinematics/forest.webp" alt="" />
+      <div class="copy">
+        <div class="brand">
+          <svg viewBox="0 0 64 64"><path d="M39 6 16 35h15l-6 23 26-32H35z" /></svg>
+          <img src="/brand-wordmark.svg" alt="Turbo Rumble" />
+        </div>
+        <h1>Race your friends<br />off the road</h1>
+        <p>Free racing game for 2 to 8 players. Steer with your phones.</p>
+      </div>
+    </section>
+    <section id="square">
+      <img class="art" src="/assets/cinematics/desert.webp" alt="" />
+      <div class="brand">
+        <svg viewBox="0 0 64 64"><path d="M39 6 16 35h15l-6 23 26-32H35z" /></svg>
+        <img src="/brand-wordmark.svg" alt="Turbo Rumble" />
+      </div>
+      <div class="copy">
+        <h1>Race your friends<br />off the road</h1>
+        <p>Free racing game for 2 to 8 players.<br />Steer with your phones.</p>
+      </div>
+    </section>
+    <section id="icon"><img class="art" src="/assets/cinematics/forest.webp" alt="" /></section>
+    <section id="icon-orange">
+      <img class="art" src="/assets/cinematics/desert.webp" alt="" />
+    </section>
+  </body>
+</html>

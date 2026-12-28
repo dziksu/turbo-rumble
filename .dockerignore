@@ -9,6 +9,7 @@ data
 *.log
 .DS_Store
 docs/qa
+press
 .agents
 .claude
 

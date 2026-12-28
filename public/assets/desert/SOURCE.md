@@ -1,6 +1,6 @@
 # Sundown Junction assets
 
-## Canyon rebuild — 2026-10-23
+## Canyon rebuild, 2026-10-23
 
 Downloaded directly from [Kenney Nature Kit](https://kenney.nl/assets/nature-kit), licensed CC0. [Original ZIP](https://kenney.nl/media/pages/assets/nature-kit/37ac38a37b-1677698939/kenney_nature-kit.zip).
 

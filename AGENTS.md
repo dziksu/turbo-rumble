@@ -13,7 +13,7 @@ Use relevant available MCP tools before generic alternatives. Prefix terminal co
 
 ## Work and checks
 
-User-facing interfaces default to English. Reuse the shared language selection, saved preference, translations and locale formatting in `client/i18n.ts` on every page; never force a page to Polish. Polish is an explicit user choice.
+User-facing interfaces default to English. Reuse the shared language selection, saved preference, translations and locale formatting in `client/i18n.ts` on every page; never force a page to another language. German, Spanish, French and Polish are explicit user choices. The list lives in `shared/languages.ts`, and every message needs a text in each dictionary under `client/i18n/`.
 
 Node 26 (`.nvmrc`), `npm ci`, `npm run dev` on port 4317. `npm run check` covers TypeScript, ESLint, formatting and tests. `npm run build` produces the browser bundle and server/backup entrypoints. Do not skip a failed check with suppressions; fix the cause or report an actual environment limitation.
 

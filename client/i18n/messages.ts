@@ -1,5 +1,11 @@
+import { LANGUAGES, LANGUAGE_CODES, type Language } from '../../shared/languages.ts';
+import { DE } from './de.ts';
+import { ES } from './es.ts';
+import { FR } from './fr.ts';
+
 // Gettext-style source keys keep Polish templates readable and allow typed runtime messages.
 export const EN = {
+  Język: 'Language',
   'Ekran pozostaje włączony': 'Screen stays on',
   'Ten ekran nie zgaśnie w trakcie gry.': 'This screen won’t turn off while you play.',
   'Ten ekran może teraz sam zgasnąć.': 'This screen can now turn off on its own.',
@@ -94,7 +100,7 @@ export const EN = {
   Okrążenia: 'Laps',
   'Punkty do zwycięstwa': 'Points to win',
   'Nie udało się połączyć z pokojem.': 'Could not connect to the room.',
-  'pierwszy gracz': 'the first player',
+  'pierwszy gracz': 'The first player',
   'Wróć na stronę główną': 'Back to the home page',
   'Włącz dźwięk': 'Turn sound on',
   'Wycisz dźwięk': 'Mute sound',
@@ -389,15 +395,23 @@ export const EN = {
   'Online: {count}': 'Online: {count}',
 } as const;
 export type Message = keyof typeof EN;
-export type Language = 'en' | 'pl';
-export const languageLocale = (language: Language) => (language === 'pl' ? 'pl-PL' : 'en-GB');
+/** Polish has no dictionary: the source keys are the Polish text. */
+const DICTIONARIES: Partial<Record<Language, Readonly<Record<Message, string>>>> = {
+  en: EN,
+  de: DE,
+  es: ES,
+  fr: FR,
+};
+export const languageLocale = (language: Language) => LANGUAGES[language].locale;
 export type Values = Readonly<Record<string, string | number>>;
+/** English unless a supported language was chosen. */
 export function parseLanguage(value: unknown): Language {
-  return value === 'pl' ? 'pl' : 'en';
+  return LANGUAGE_CODES.find((code) => code === value) ?? 'en';
 }
 export function translate(message: string, language: Language, values: Values = {}): string {
+  const dictionary = DICTIONARIES[language];
   const template =
-    language === 'en' && Object.hasOwn(EN, message) ? EN[message as Message] : message;
+    dictionary && Object.hasOwn(dictionary, message) ? dictionary[message as Message] : message;
   // Replacements are inserted once: names containing braces must remain literal.
   return template.replace(/\{(\w+)\}/g, (token, key: string) =>
     Object.hasOwn(values, key) ? String(values[key]) : token,
@@ -407,14 +421,23 @@ export function translate(message: string, language: Language, values: Values = 
 const COUNTS = {
   points: {
     en: { one: '{n} point', other: '{n} points' },
+    de: { one: '{n} Punkt', other: '{n} Punkte' },
+    es: { one: '{n} punto', other: '{n} puntos' },
+    fr: { one: '{n} point', other: '{n} points' },
     pl: { one: '{n} punkt', few: '{n} punkty', other: '{n} punktów' },
   },
   laps: {
     en: { one: '{n} lap', other: '{n} laps' },
+    de: { one: '{n} Runde', other: '{n} Runden' },
+    es: { one: '{n} vuelta', other: '{n} vueltas' },
+    fr: { one: '{n} tour', other: '{n} tours' },
     pl: { one: '{n} okrążenie', few: '{n} okrążenia', other: '{n} okrążeń' },
   },
   inRounds: {
     en: { one: 'in {n} round', other: 'in {n} rounds' },
+    de: { one: 'in {n} Lauf', other: 'in {n} Läufen' },
+    es: { one: 'en {n} ronda', other: 'en {n} rondas' },
+    fr: { one: 'en {n} manche', other: 'en {n} manches' },
     pl: { one: 'w {n} rundzie', other: 'w {n} rundach' },
   },
 } satisfies Record<

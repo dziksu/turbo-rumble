@@ -17,6 +17,8 @@ interface PromoCar {
   steering?: number;
 }
 interface PromoShot {
+  /** Picture size in pixels; defaults to the lobby card. */
+  size?: [width: number, height: number];
   /** Track position the shot is built around; defaults to the first jump. */
   s?: number;
   fov: number;
@@ -203,7 +205,7 @@ export async function renderPromo(scene: GameScene, mapId: MapId, overrides: Par
     canStart: false,
   });
   cancelAnimationFrame(scene.raf);
-  const { width, height } = PROMO_SIZE;
+  const [width, height] = shot.size ?? [PROMO_SIZE.width, PROMO_SIZE.height];
   scene.resizeObserver.disconnect();
   scene.renderer.setPixelRatio(1);
   scene.renderer.setSize(width, height);

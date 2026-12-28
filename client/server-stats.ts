@@ -34,13 +34,13 @@ export function mountServerStats(root: HTMLElement) {
     panel.querySelector<HTMLElement>('[data-stat-label="rooms"]')!.parentElement!.title = t(
       'Utworzone pokoje / limit serwera. Puste pokoje zajmują miejsce do wygaśnięcia.',
     );
-    panel.querySelector('[data-stat="players"]')!.textContent = stats ? String(stats.players) : '—';
+    panel.querySelector('[data-stat="players"]')!.textContent = stats ? String(stats.players) : '…';
     panel.querySelector('[data-stat="activeRooms"]')!.textContent = stats
       ? String(stats.activeRooms)
-      : '—';
+      : '…';
     panel.querySelector('[data-stat="rooms"]')!.textContent = stats
       ? t('{rooms} z {limit}', { rooms: stats.rooms, limit: stats.maxRooms })
-      : '—';
+      : '…';
     counts.hidden = failed;
     error.hidden = !failed;
     error.textContent = t('Statystyki chwilowo niedostępne');

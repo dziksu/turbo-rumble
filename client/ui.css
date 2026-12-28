@@ -242,6 +242,15 @@ select.button {
     left 0.75rem center;
   background-size: 1.125rem, 1.75rem;
 }
+.language-switch select.language-select.button:lang(de) {
+  --flag: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20'%3E%3CclipPath id='a'%3E%3Crect width='30' height='20' rx='3'/%3E%3C/clipPath%3E%3Cg clip-path='url(%23a)'%3E%3Cpath fill='%23000' d='M0 0h30v20H0z'/%3E%3Cpath fill='%23d00' d='M0 6.67h30V20H0z'/%3E%3Cpath fill='%23ffce00' d='M0 13.33h30V20H0z'/%3E%3C/g%3E%3C/svg%3E");
+}
+.language-switch select.language-select.button:lang(es) {
+  --flag: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20'%3E%3CclipPath id='a'%3E%3Crect width='30' height='20' rx='3'/%3E%3C/clipPath%3E%3Cg clip-path='url(%23a)'%3E%3Cpath fill='%23aa151b' d='M0 0h30v20H0z'/%3E%3Cpath fill='%23f1bf00' d='M0 5h30v10H0z'/%3E%3C/g%3E%3C/svg%3E");
+}
+.language-switch select.language-select.button:lang(fr) {
+  --flag: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20'%3E%3CclipPath id='a'%3E%3Crect width='30' height='20' rx='3'/%3E%3C/clipPath%3E%3Cg clip-path='url(%23a)'%3E%3Cpath fill='%23fff' d='M0 0h30v20H0z'/%3E%3Cpath fill='%23002654' d='M0 0h10v20H0z'/%3E%3Cpath fill='%23ce1126' d='M20 0h10v20H20z'/%3E%3C/g%3E%3C/svg%3E");
+}
 .language-switch select.language-select.button:lang(pl) {
   --flag: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20'%3E%3CclipPath id='a'%3E%3Crect width='30' height='20' rx='3'/%3E%3C/clipPath%3E%3Cg clip-path='url(%23a)'%3E%3Cpath fill='%23fff' d='M0 0h30v20H0z'/%3E%3Cpath fill='%23dc143c' d='M0 10h30v10H0z'/%3E%3C/g%3E%3Crect x='.5' y='.5' width='29' height='19' rx='2.5' fill='none' stroke='%238b98a4'/%3E%3C/svg%3E");
 }
@@ -1312,7 +1321,7 @@ select.button {
     margin-bottom: 1.25rem;
     font-size: 3.625rem;
   }
-  .lobby-join:lang(pl) h2 {
+  .lobby-join:not(:lang(en)) h2 {
     font-size: 3rem;
   }
   .lobby-join img {
@@ -2161,6 +2170,7 @@ select.button {
   }
   .room-choice {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.625rem;
     padding: 0.75rem var(--edge) 1.75rem;
   }
@@ -2180,7 +2190,13 @@ select.button {
   }
   .room-options {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
+  }
+  .room-options .cta {
+    padding: 0 1.125rem;
+    font-size: 1.25rem;
+    white-space: normal;
   }
   .room-home {
     padding: 0.625rem 0;
@@ -2636,5 +2652,16 @@ select.button {
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* The flag alone names the language when the header has no room for more. */
+@media (max-width: 359px) {
+  .topbar .language-switch select.language-select.button {
+    width: 4.75rem;
+    color: transparent;
+  }
+  .topbar .language-select option {
+    color: var(--ink);
   }
 }

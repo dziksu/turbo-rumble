@@ -1,8 +1,8 @@
 # Turbo Rumble
 
-A free party racing game for **2 to 8 people** that runs in the browser. Everyone watches one screen on a TV, projector or computer and steers with a phone. There are three tracks, drifting, five items and a podium at the end of every match. You can also race with a keyboard or add bots. The game is in English and Polish.
+A free party racing game for **2 to 8 people** that runs in the browser. Everyone watches one screen on a TV, projector or computer and steers with a phone. There are three tracks, drifting, five items and a podium at the end of every match. You can also race with a keyboard or add bots. The game is in English, German, Spanish, French and Polish.
 
-All original application code was written using **OpenAI Codex** (primarily **GPT-6.1 Sol**), with requirements, design direction and playtesting feedback provided by Benjamin Rast.
+The code was written with **OpenAI Codex** (mostly **GPT-6.1 Sol**) and **Claude Code** (**Claude Opus 5.6**). Benjamin Rast set the requirements, directed the design and playtested the game.
 
 **[Play now → turborumble.rastwork.pl](https://turborumble.rastwork.pl/)**
 
@@ -71,6 +71,12 @@ Open **http://localhost:4317**, create a room and scan the QR code with your pho
 | After each round                                                                              | At the end of the match                                                                 |
 | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | ![Round summary with points gained and totals for eight players](docs/screenshots/round.webp) | ![Final podium with the winner and the remaining places](docs/screenshots/results.webp) |
+
+## Share the game
+
+The [`press`](press/README.md) folder has everything you need to post about Turbo Rumble or add it to a game directory: an icon, a logo, pictures, screenshots and descriptions in five languages. Copy the text as it is or change it, and link to [turborumble.rastwork.pl](https://turborumble.rastwork.pl/).
+
+[![Green car with a rocket on its roof jumping a river, with the Turbo Rumble logo](press/art/cover-1920x1080.jpg)](press/README.md)
 
 ## Development and hosting
 
