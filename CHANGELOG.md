@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.8.1](https://github.com/dziksu/turbo-rumble/compare/v1.8.0...v1.8.1) (2026-12-28)
+
+### Documentation
+
+- **readme:** refresh screenshots for the new tracks ([f4e5d8e](https://github.com/dziksu/turbo-rumble/commit/f4e5d8e3d2443ac8ecbc6c1ade738400c465204b))
+
 ## [1.8.0](https://github.com/dziksu/turbo-rumble/compare/v1.7.0...v1.8.0) (2026-12-28)
 
 ### Features
