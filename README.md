@@ -6,7 +6,7 @@ All original application code was written using **OpenAI Codex** (primarily **GP
 
 **[Play now → turborumble.rastwork.pl](https://turborumble.rastwork.pl/)**
 
-![Turbo Rumble gameplay: an eight-car race on Sundown Junction with explosions and live standings](docs/gameplay.png)
+![Turbo Rumble gameplay: cars dodging falling rocks on Sundown Junction, with live standings](docs/gameplay.png)
 
 ## Start a game
 
@@ -61,10 +61,10 @@ Open **http://localhost:4317**, create a room and scan the QR code with your pho
 
 **Sundown Junction** is a canyon with a ravine jump, shown at the top of this page.
 
-| Timber Run                                                                      | Aloha Inferno                                                                          |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| ![Cars dodging logs on the forest track](docs/screenshots/race-timber-run.webp) | ![Cars heading for a ramp over a lava river](docs/screenshots/race-aloha-inferno.webp) |
-| Forest, logs and river jumps                                                    | Hawaii, with lava to clear                                                             |
+| Timber Run                                                                                 | Aloha Inferno                                                                                          |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| ![Eight cars jumping the river on the forest track](docs/screenshots/race-timber-run.webp) | ![Cars jumping a river of lava with a boulder rolling ahead](docs/screenshots/race-aloha-inferno.webp) |
+| Forest, logs and river jumps                                                               | Hawaii, with lava to clear                                                                             |
 
 ### Scores
 
