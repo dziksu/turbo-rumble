@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.0](https://github.com/dziksu/turbo-rumble/compare/v1.6.1...v1.7.0) (2026-12-28)
+
+### Features
+
+- **ui:** redesign every screen for TVs, projectors and phones ([a69d3f8](https://github.com/dziksu/turbo-rumble/commit/a69d3f80a9d9bcd1005884edd3724d153eb66040))
+
 ## [1.6.1](https://github.com/dziksu/turbo-rumble/compare/v1.6.0...v1.6.1) (2026-12-28)
 
 ### Build
