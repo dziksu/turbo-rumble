@@ -1,6 +1,7 @@
 import { mountLanguageSwitch, onLanguageChange, translateMessage } from '../i18n.ts';
 import { app, $, header } from '../core/dom.ts';
 import { api, safeSession } from '../core/api.ts';
+import { icon } from '../icons.ts';
 import { roomPage } from './room.ts';
 import { controller } from './controller.ts';
 import type { Session } from '../../shared/types.ts';
@@ -16,41 +17,37 @@ export async function joinPage() {
     return;
   }
   document.body.className = 'join-page';
-  app.innerHTML = /* HTML */ `${header('<span class="edition">TWÓJ TELEFON. TWÓJ PAD.</span>')}
+  app.innerHTML = /* HTML */ `${header()}
     <main class="join-main">
-      <div class="join-illustration">
-        <span>ϟ</span>
-        <div class="mini-key">←</div>
-        <div class="mini-key">→</div>
-        <div class="mini-fire">✹</div>
-      </div>
-      <section class="join-card big">
-        <p class="eyebrow">CZAS NA ROZRÓBĘ</p>
-        <h1>Wskakuj do gry.</h1>
-        <p>Ten ekran za chwilę zmieni się w pad.</p>
-        <form id="player-form">
-          <label for="join-code">KOD Z EKRANU HOSTA</label
-          ><input
-            id="join-code"
-            maxlength="6"
-            placeholder="ABC123"
-            autocomplete="off"
-            autocapitalize="characters"
-            spellcheck="false"
-            required
-            pattern="[A-Za-z2-9]{6}"
-          /><label for="nickname">JAK CIĘ NAZWAĆ?</label
-          ><input
-            id="nickname"
-            maxlength="18"
-            placeholder="Twój pseudonim"
-            autocomplete="nickname"
-            required
-          />
-          <p id="join-error" class="form-error" role="alert"></p>
-          <button class="button primary" type="submit">Zajmij miejsce <span>→</span></button>
-        </form>
-      </section>
+      <h1>Kto prowadzi?</h1>
+      <form id="player-form">
+        <label for="join-code">Kod z dużego ekranu</label
+        ><input
+          id="join-code"
+          class="code-input"
+          maxlength="6"
+          placeholder="ABC123"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          required
+          pattern="[A-Za-z2-9]{6}"
+          aria-describedby="join-error"
+        />
+        <p id="join-error" class="form-error" role="alert"></p>
+        <label for="nickname">Twój nick</label
+        ><input
+          id="nickname"
+          maxlength="18"
+          placeholder="Do 18 znaków"
+          autocomplete="nickname"
+          required
+        />
+        <p>Po dołączeniu ten telefon staje się twoim padem.</p>
+        <button class="button cta gold" type="submit">
+          <span>Zajmij miejsce</span>${icon('arrow')}
+        </button>
+      </form>
     </main>`;
   mountLanguageSwitch(app);
   let lastError = '';

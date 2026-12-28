@@ -1,9 +1,7 @@
 import '@fontsource/bungee/latin.css';
 import '@fontsource/bungee/latin-ext.css';
 import '@fontsource/space-grotesk/latin-ext.css';
-import './style.css';
-import './shared-screen.css';
-import './cinematic-home.css';
+import './ui.css';
 import { app, toast } from './core/dom.ts';
 import { home } from './pages/home.ts';
 import { joinPage } from './pages/join.ts';

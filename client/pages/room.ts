@@ -1,6 +1,7 @@
 import QRCode from 'qrcode';
 import { app, $, header } from '../core/dom.ts';
 import { api } from '../core/api.ts';
+import { icon } from '../icons.ts';
 import { roomLinks } from '../core/room-links.ts';
 import { mountLanguageSwitch, onLanguageChange, t, translateMessage } from '../i18n.ts';
 import type { RoomInfo } from '../../shared/protocol.ts';
@@ -11,56 +12,50 @@ export async function roomPage(code: string) {
     location.replace('/join');
     return;
   }
-  document.body.className = 'join-page room-page';
-  app.innerHTML = `${header('<span class="edition">JEDEN POKÓJ. CAŁA EKIPA.</span>')}
+  document.body.className = 'tv room-page';
+  app.innerHTML = /* HTML */ `${header()}
     <main class="room-main">
-      <section class="join-card room-choice" aria-labelledby="room-title">
-        <p class="eyebrow">ZAPROSZENIE DO GRY</p>
-        <h1 id="room-title">Wybierz, jak dołączasz.</h1>
-        <p class="room-code">KOD POKOJU <strong>${code}</strong></p>
+      <section class="room-qr" aria-labelledby="room-qr-title">
+        <h2 id="room-qr-title">Zagraj na telefonie</h2>
+        <img id="room-qr" width="428" height="428" alt="Zeskanuj, aby dołączyć telefonem" />
+        <p>Skieruj aparat na kod, a otworzy się pad.</p>
+      </section>
+      <section class="room-choice" aria-labelledby="room-title">
+        <p class="room-invite">Zaproszenie do pokoju</p>
+        <h1 class="room-code" id="room-title">${code}</h1>
         <p id="room-status" role="status" aria-live="polite">Ładowanie danych…</p>
-        <div id="room-options" hidden>
-          <a class="button primary" id="watch-room" href="/watch/${code}">Oglądaj rozgrywkę <span>↗</span></a>
-          <p>Podgląd na żywo na komputerze, telewizorze lub telefonie.</p>
-          <a class="button secondary" id="control-room" href="/join?code=${code}&mode=controller">Dołącz jako kontroler <span>→</span></a>
-          <p>Steruj swoim autem na tym urządzeniu.</p>
+        <div class="room-options" id="room-options" hidden>
+          <a class="button cta ink" href="/join?code=${code}&mode=controller"
+            ><span>Zagraj na tym urządzeniu</span>${icon('arrow')}</a
+          >
+          <a class="button cta" href="/watch/${code}"><span>Tylko oglądaj</span>${icon('arrow')}</a>
           <p id="room-join-help"></p>
         </div>
         <p id="room-error" class="form-error" role="alert" hidden></p>
-        <button class="button subtle" id="room-retry" hidden>Spróbuj ponownie</button>
-        <a class="room-home" href="/">Wróć na stronę główną</a>
+        <button class="button" id="room-retry" hidden>Spróbuj ponownie</button>
+        <a class="room-home" href="/">Przejdź na stronę główną</a>
       </section>
-      <aside class="join-card room-qr" aria-labelledby="room-qr-title">
-        <p class="eyebrow">TELEFON JAKO PAD</p>
-        <h2 id="room-qr-title">Zeskanuj i graj.</h2>
-        <img id="room-qr" width="260" height="260" alt="Zeskanuj, aby dołączyć telefonem" />
-        <p>Zeskanuj kod QR aparatem telefonu, aby otworzyć kontroler.</p>
-        <a id="room-controller-link" href="/join?code=${code}&mode=controller">Otwórz pad ↗</a>
-        <p id="room-address" class="network-instruction"></p>
-      </aside>
     </main>`;
   mountLanguageSwitch(app);
   let info: RoomInfo | null = null,
-    error = '',
-    address = '';
+    error = '';
   const render = () => {
     $('#room-options').hidden = !info;
     $('#room-error').hidden = !error;
     $('#room-error').textContent = translateMessage(error);
     $('#room-retry').hidden = !error;
     $('#room-status').textContent = info
-      ? t('Miejsca w pokoju: {players}/8', { players: info.players })
+      ? t('{players} z 8 miejsc zajętych', { players: info.players })
       : '';
     $('#room-join-help').textContent = !info
       ? ''
       : info.players >= 8
-        ? t('Wszystkie miejsca są zajęte. Możesz oglądać lub wrócić na swój zapisany kontroler.')
+        ? t('Nie ma już wolnych miejsc. Możesz oglądać albo wrócić do swojego auta.')
         : ['racing', 'segment', 'paused'].includes(info.phase)
-          ? t('Wyścig trwa. Oglądaj teraz, wróć na swój kontroler lub zajmij nowe miejsce w lobby.')
-          : t('Nowy gracz zajmuje miejsce dopiero po podaniu pseudonimu.');
-    $('#room-address').textContent = address
-      ? t('Otwórz na telefonie · {address}', { address })
-      : '';
+          ? t(
+              'Wyścig już trwa. Możesz oglądać albo wrócić do swojego auta. Nowe osoby dołączą po meczu.',
+            )
+          : t('Najpierw wybierzesz nick. Jeśli to twój powrót do pokoju, odzyskasz swoje auto.');
   };
   const refresh = async () => {
     try {
@@ -87,14 +82,11 @@ export async function roomPage(code: string) {
     refresh(),
     (async () => {
       const links = await roomLinks(code);
-      address = links.base.replace(/^https?:\/\//, '');
-      $('#room-controller-link').setAttribute('href', links.controller);
       $<HTMLImageElement>('#room-qr').src = await QRCode.toDataURL(links.controller, {
-        width: 300,
-        margin: 2,
-        color: { dark: '#19293a', light: '#fffaf0' },
+        width: 856,
+        margin: 0,
+        color: { dark: '#172536', light: '#ffffff' },
       });
-      render();
     })(),
   ]);
 }

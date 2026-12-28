@@ -1,97 +1,54 @@
-import { onLanguageChange, t } from './i18n.ts';
-
 const scenes = [
-  { image: '/assets/cinematics/desert.webp', name: 'SUNDOWN JUNCTION' },
-  { image: '/assets/cinematics/forest.webp', name: 'TIMBER RUN' },
-  { image: '/assets/cinematics/volcano.webp', name: 'ALOHA INFERNO' },
+  '/assets/cinematics/desert.webp',
+  '/assets/cinematics/forest.webp',
+  '/assets/cinematics/volcano.webp',
 ] as const;
+const SCENE_MS = 9000;
 
+/** Cross-fades the menu pictures in a loop; reduced motion keeps the first one still. */
 export function mountCinematicBackground(root: HTMLElement) {
   const images = [...root.querySelectorAll<HTMLImageElement>('.cinema-image')];
-  const dots = [...root.querySelectorAll<HTMLButtonElement>('[data-scene]')];
-  const pause = root.querySelector<HTMLButtonElement>('#cinema-pause')!;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const events = new AbortController();
   let current = 0;
   let active = 0;
-  let paused = false;
   let ticket = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  function stop() {
+    ticket++;
+    clearTimeout(timer);
+  }
   function schedule() {
-    clearTimeout(timer);
-    if (!paused && !motion.matches && !document.hidden && !events.signal.aborted)
-      timer = setTimeout(() => void show((current + 1) % scenes.length), 9000);
+    stop();
+    if (!motion.matches && !document.hidden && !events.signal.aborted)
+      timer = setTimeout(() => void showNext(), SCENE_MS);
   }
-  function render() {
-    root.querySelector('#scene-counter')!.textContent = `0${current + 1} / 03`;
-    root.querySelector('#scene-name')!.textContent = scenes[current]!.name;
-    dots.forEach((dot, index) => dot.setAttribute('aria-pressed', String(index === current)));
-    pause.hidden = motion.matches;
-    pause.textContent = paused ? '▶' : 'Ⅱ';
-    pause.setAttribute('aria-pressed', String(paused));
-    pause.setAttribute('aria-label', t(paused ? 'Wznów animację' : 'Wstrzymaj animację'));
-  }
-  async function show(index: number) {
-    clearTimeout(timer);
+  async function showNext() {
     const request = ++ticket;
-    if (index === current) return schedule();
+    current = (current + 1) % scenes.length;
     const image = new Image();
-    image.src = scenes[index]!.image;
+    image.src = scenes[current]!;
     try {
       await image.decode();
-      if (request !== ticket || events.signal.aborted) return;
+      if (request !== ticket) return;
       const next = 1 - active;
       images[next]!.src = image.src;
       images[next]!.classList.add('is-active');
       images[active]!.classList.remove('is-active');
       active = next;
-      current = index;
-      render();
     } catch {
-      // Keep the last loaded illustration if the next image is unavailable.
-    } finally {
-      if (request === ticket) schedule();
+      // Keep the last loaded illustration and try the following one next time.
     }
+    if (request === ticket) schedule();
   }
-  dots.forEach((dot, index) =>
-    dot.addEventListener('click', () => void show(index), { signal: events.signal }),
-  );
-  pause.addEventListener(
-    'click',
-    () => {
-      paused = !paused;
-      ticket++;
-      render();
-      schedule();
-    },
-    { signal: events.signal },
-  );
-  const refresh = () => {
-    ticket++;
-    render();
-    schedule();
-  };
-  motion.addEventListener('change', refresh, { signal: events.signal });
-  document.addEventListener('visibilitychange', refresh, { signal: events.signal });
-  window.addEventListener('pageshow', refresh, { signal: events.signal });
-  const stopLanguage = onLanguageChange(render);
-  const dispose = () => {
-    ticket++;
-    clearTimeout(timer);
-    stopLanguage();
+  motion.addEventListener('change', schedule, { signal: events.signal });
+  document.addEventListener('visibilitychange', schedule, { signal: events.signal });
+  window.addEventListener('pageshow', schedule, { signal: events.signal });
+  window.addEventListener('pagehide', stop, { signal: events.signal });
+  import.meta.hot?.dispose(() => {
+    stop();
     events.abort();
-  };
-  window.addEventListener(
-    'pagehide',
-    (event) => {
-      ticket++;
-      clearTimeout(timer);
-      if (!event.persisted) dispose();
-    },
-    { signal: events.signal },
-  );
-  import.meta.hot?.dispose(dispose);
-  render();
+  });
   schedule();
 }

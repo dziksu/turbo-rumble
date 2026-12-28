@@ -15,3 +15,8 @@ export function lobbyReadiness(cars: readonly LobbyDriver[]) {
     total: humans.length,
   };
 }
+
+/** Names of the people holding up the start, including anyone who lost their connection. */
+export function waitingFor(cars: readonly (LobbyDriver & Pick<CarState, 'name'>)[]) {
+  return cars.filter((car) => !car.bot && playerReadiness(car) !== 'ready').map((car) => car.name);
+}

@@ -3,74 +3,54 @@ import {
   onLanguageChange,
   t,
   weaponText,
-  raceMessage,
+  count,
+  listNames,
+  getLanguage,
   translateMessage,
 } from '../i18n.ts';
 import { mountScreenAwake } from '../screen-awake-controls.ts';
-import { lobbyReadiness } from '../lobby-readiness.ts';
+import { lobbyReadiness, waitingFor } from '../lobby-readiness.ts';
 import { roomAdmin } from '../room-admin.ts';
 import { roomSettings } from '../room-settings.ts';
 import { controllerLobbyMode, waitingForSummary } from '../race-presentation.ts';
-import '../controller-lobby.css';
+import { icon } from '../icons.ts';
+import '../pad.css';
 import { app, $, logo, toast } from '../core/dom.ts';
 import { connectGame, createInput } from '../core/network.ts';
 import { type Session, type Snapshot } from '../../shared/types.ts';
 export function controller(session: Session) {
   document.body.className = 'controller-page';
-  app.innerHTML = /* HTML */ `<div class="pad-shell">
+  app.innerHTML = /* HTML */ `<div class="pad-shell" data-mode="lobby">
     <header class="pad-header">
-      <a class="brand small" href="/">${logo}</a
-      ><span class="pad-room">POKÓJ <b>${session.code}</b></span
-      ><span id="pad-connection" class="connection">Łączenie…</span>
-      <button class="icon-button screen-awake-button" id="screen-awake" type="button"></button>
+      <a class="brand" href="/">${logo}</a>
+      <span id="pad-connection" class="connection" role="status">Łączenie…</span>
+      <span class="player-number" id="pad-number">1</span>
+      <h1 id="pad-name">Kierowca</h1>
+      <p id="pad-room"></p>
+      <b id="pad-score"></b>
+      <p id="pad-phase"></p>
     </header>
-    <section class="pad-identity">
-      <span class="driver-badge" id="pad-number">1</span>
-      <div>
-        <small>TWÓJ SAMOCHÓD</small>
-        <h1 id="pad-name">Kierowca</h1>
-      </div>
-      <span class="pad-score" id="pad-score">5 <small>PKT</small></span>
-    </section>
-    <div class="pad-status">
-      <div class="pad-status-copy">
-        <strong
-          id="pad-ready-count"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          hidden
-        ></strong>
-        <span id="pad-status-text">Łączę z hostem…</span>
-      </div>
-      <button class="button primary" id="ready-button" hidden disabled>
-        Jestem gotowy <span>✓</span>
-      </button>
-    </div>
-    <section id="pad-admin"></section>
+    <button id="ready-button" hidden disabled><b></b><span></span></button>
+    <p class="pad-status" id="pad-status-text" role="status">Łączę z pokojem…</p>
     <section id="pad-settings"></section>
-    <main class="pad-controls" id="pad-controls">
-      <section class="direction-controls">
-        <button class="pad-key left-key" id="left-control" aria-label="Skręć w lewo">
-          <span>←</span><small>LEWO</small></button
-        ><button class="pad-key right-key" id="right-control" aria-label="Skręć w prawo">
-          <span>→</span><small>PRAWO</small></button
-        ><span class="brake-tip">DŁUGI SKRĘT = DRIFT · OBA = HAMULEC / COFANIE</span>
-      </section>
-      <section class="fire-controls">
-        <button id="fire-control" class="fire-key" aria-label="Użyj przedmiotu">
-          <span id="weapon-icon">ϟ</span><b id="weapon-name">PRZEDMIOT</b></button
-        ><span id="weapon-help">Zbieraj złote kryształy na torze</span>
-      </section>
+    <main class="pad-controls" id="pad-controls" hidden>
+      <div class="direction-controls">
+        <button class="pad-key" id="left-control" aria-label="Skręć w lewo">${icon('left')}</button>
+        <button class="pad-key" id="right-control" aria-label="Skręć w prawo">
+          ${icon('right')}
+        </button>
+      </div>
+      <button id="fire-control" class="fire-key" aria-label="Użyj przedmiotu">
+        <span id="weapon-icon"></span><b id="weapon-name"></b>
+      </button>
     </main>
+    <div class="pad-overlay" id="pad-overlay" role="status" hidden><b></b><span></span></div>
     <footer class="pad-footer">
-      <span id="pad-phase">CZEKAMY NA EKIPĘ</span
-      ><button class="text-button" id="pad-rejoin">Zmień pokój</button>
+      <section id="pad-admin"></section>
+      <button class="button" id="screen-awake" type="button" data-labelled></button>
+      <span data-language-switch></span>
+      <button class="text-button" id="pad-rejoin">Zmień pokój</button>
     </footer>
-    <div class="pad-knockout" id="knockout" hidden>
-      <b>BUM!</b><span>Wracasz w następnej rundzie.</span>
-    </div>
-    <div class="pad-countdown" id="pad-countdown" hidden></div>
   </div>`;
   mountLanguageSwitch(app);
   mountScreenAwake($<HTMLButtonElement>('#screen-awake'));
@@ -82,7 +62,10 @@ export function controller(session: Session) {
     ready = false,
     latest: Snapshot | null = null,
     dead = false,
-    finished = false;
+    finished = false,
+    kicked = false,
+    hasConnected = false,
+    shownWeapon: string | undefined;
   const pointers = new Map<number, 'left' | 'right'>();
   const sync = () => {
     const l = [...pointers.values()].includes('left'),
@@ -160,23 +143,86 @@ export function controller(session: Session) {
     location.href = '/join';
   };
   socket.on('connect', () => {
-    $('#pad-connection').textContent = t('Połączono');
-    $('#pad-connection').classList.add('online');
+    hasConnected = true;
+    kicked = false;
+    renderConnection();
     reset();
+    if (latest) render(latest);
   });
   socket.on('disconnect', (reason) => {
-    $('#pad-connection').textContent =
-      reason === 'io server disconnect' ? t('Pad odłączony') : t('Łączenie ponownie…');
-    $('#pad-connection').classList.remove('online');
+    kicked = reason === 'io server disconnect';
+    renderConnection();
     $<HTMLButtonElement>('#ready-button').disabled = true;
     reset();
-    if (reason === 'io server disconnect')
-      toast('Pad został odłączony przez hosta lub otwarty w innym oknie.');
+    if (latest) render(latest);
+    else renderOverlay(null);
   });
   socket.on('connect_error', (e) => {
     toast(translateMessage(e.message));
-    $('#pad-connection').textContent = t('Brak połączenia');
+    renderConnection();
   });
+  const renderConnection = () => {
+    $('#pad-connection').textContent = socket.connected
+      ? t('Połączono')
+      : kicked
+        ? t('Pad odłączony')
+        : t('Łączenie…');
+    $('#pad-connection').classList.toggle('online', socket.connected);
+  };
+  const lobbyStatus = (state: Snapshot) => {
+    if (state.phase === 'finished')
+      return t('Powrót do lobby za {seconds} s', { seconds: Math.ceil(state.seconds) });
+    const readiness = lobbyReadiness(state.cars);
+    const others = waitingFor(state.cars.filter((car) => car.id !== session.playerId));
+    const summary = t('Gotowi: {ready} z {total}.', readiness);
+    if (state.cars.length < 2)
+      return summary + ' ' + t('Potrzebny jest jeszcze jeden gracz. Bot też się liczy.');
+    return others.length && others.length <= 3
+      ? summary + ' ' + t('Czekamy na: {names}.', { names: listNames(others) })
+      : summary;
+  };
+  /** Full-screen messages replace the controls whenever steering has no effect. */
+  const overlayFor = (state: Snapshot | null, place = 0) => {
+    if (kicked)
+      return [
+        'plain',
+        t('Pad odłączony'),
+        t('Usunięto cię z pokoju albo ten pad jest otwarty w innym oknie.'),
+      ];
+    if (!state || controllerLobbyMode(state)) return null;
+    if (!socket.connected && hasConnected)
+      return ['plain', t('Brak sygnału'), t('Próbujemy cię połączyć. Sprawdź internet.')];
+    if (state.phase === 'countdown')
+      return ['gold', String(Math.max(1, Math.ceil(state.seconds))), t('Kciuki na strzałki')];
+    if (state.phase === 'paused')
+      return ['plain', t('Pauza'), t('Czekamy, aż wróci główny ekran.')];
+    if (place && state.phase === 'racing')
+      return [
+        'plain',
+        place === 1 ? t('1. miejsce') : t('2. miejsce'),
+        place === 1 ? t('Jesteś na mecie. Czekamy na drugie auto.') : t('Jesteś na mecie.'),
+      ];
+    if (dead) return ['red', t('Bum'), t('Odpadasz. Wracasz w następnej rundzie.')];
+    if (state.phase === 'segment' && !waitingForSummary(state))
+      return ['plain', t('Koniec rundy {round}', { round: state.round }), t('Za chwilę następna.')];
+    return null;
+  };
+  const renderOverlay = (state: Snapshot | null, place?: number) => {
+    const overlay = $('#pad-overlay'),
+      content = overlayFor(state, place);
+    overlay.hidden = !content;
+    $('.pad-shell').dataset.overlay = content?.[0] ?? '';
+    $('#pad-controls').inert = !!content;
+    if (!content) return;
+    const [title, text] = [overlay.querySelector('b')!, overlay.querySelector('span')!];
+    if (title.textContent !== content[1]) title.textContent = content[1];
+    if (text.textContent !== content[2]) text.textContent = content[2];
+    title.classList.toggle(
+      'is-long',
+      content[1].split(' ').some((word) => word.length > 8),
+    );
+    title.classList.toggle('is-number', state?.phase === 'countdown' && content[0] === 'gold');
+  };
   const render = (state: Snapshot) => {
     latest = state;
     updateSettings(state);
@@ -186,76 +232,73 @@ export function controller(session: Session) {
     document.documentElement.style.setProperty('--player', car.color);
     $('#pad-name').textContent = car.name;
     $('#pad-number').textContent = String(car.slot + 1);
-    $('#pad-score').innerHTML = `${car.score} <small>${t('PKT')}</small>`;
+    $('#pad-score').textContent = count('points', car.score);
+    $('#pad-room').textContent =
+      state.adminId === car.id
+        ? t('Prowadzisz pokój {code}', { code: session.code })
+        : t('Pokój {code}', { code: session.code });
     ready = car.ready;
     const summaryPending = waitingForSummary(state);
     const inLobby = controllerLobbyMode(state);
-    $('.pad-shell').dataset.lobby = String(inLobby);
-    $('.pad-shell').dataset.phase = state.phase;
-    $('.pad-shell').dataset.frozen = String(car.alive && car.frozen);
+    const frozen = car.alive && car.frozen;
+    const shell = $('.pad-shell');
+    shell.dataset.mode = inLobby ? 'lobby' : 'race';
+    shell.dataset.phase = state.phase;
+    shell.dataset.frozen = String(frozen);
     for (const id of ['#left-control', '#right-control'])
-      $(id).setAttribute('aria-disabled', String(car.alive && car.frozen));
+      $(id).setAttribute('aria-disabled', String(frozen));
     finished = !!car.finishPlace;
-    $('#pad-controls').hidden = inLobby || finished;
-    const mayReady = inLobby || state.phase === 'countdown';
-    $('#ready-button').hidden = !mayReady;
-    $<HTMLButtonElement>('#ready-button').disabled = readyPending || !socket.connected;
-    $('#ready-button').textContent = ready ? t('✓ Gotowy · cofnij') : t('Jestem gotowy ✓');
-    $('#ready-button').setAttribute('aria-pressed', String(ready));
-    const readiness = lobbyReadiness(state.cars);
-    const readyCount = $('#pad-ready-count');
-    readyCount.hidden = !mayReady;
-    const readyText = t('Gotowi: {ready}/{total}', readiness);
-    if (readyCount.textContent !== readyText) readyCount.textContent = readyText;
-    $('#ready-button').classList.toggle('is-ready', ready);
-    $('#pad-status-text').textContent =
-      finished && state.phase === 'racing'
-        ? t('Meta · {place}. miejsce. Czekamy na drugiego gracza.', { place: car.finishPlace! })
-        : summaryPending
-          ? t('RUNDA {round} ZAKOŃCZONA', { round: state.round })
-          : inLobby
-            ? state.phase === 'finished'
-              ? t('Powrót do lobby za {seconds} s', { seconds: Math.ceil(state.seconds) })
-              : ready
-                ? t('✓ Gotowy. Czekamy na ekipę.')
-                : t('○ Nie gotowy. Potwierdź przyciskiem.')
-            : state.phase === 'paused'
-              ? t('Pauza — czekamy na ekran hosta.')
-              : state.phase === 'segment'
-                ? raceMessage(state)
-                : car.alive && car.frozen
-                  ? t('ZAMROŻENIE · prędkość zachowana, skręt zablokowany.')
-                  : t('Gaz automatyczny. Zakręty pokonujesz sam.');
-    const weapon = car.weapon ? weaponText(car.weapon) : null;
-    $('#weapon-icon').textContent = weapon?.icon ?? '+';
-    $('#weapon-name').textContent = weapon?.name.toUpperCase() ?? t('PUSTY SLOT');
-    $('#weapon-help').textContent = weapon?.help ?? t('Zbieraj złote kryształy na torze');
-    $('#fire-control').style.setProperty('--weapon', weapon?.color ?? car.color);
-    $('#fire-control').classList.toggle('empty', !weapon);
-    $('#pad-phase').textContent =
-      finished && state.phase === 'racing'
-        ? t('META · {place}. MIEJSCE', { place: car.finishPlace! })
-        : inLobby
-          ? t('CZEKAMY NA EKIPĘ')
-          : t('OKRĄŻENIE {lap}/{total} · RUNDA {round}', {
-              lap: state.lap,
-              total: state.lapLimit,
-              round: state.round,
-            });
+    $('#pad-controls').hidden = inLobby;
+    const readyButton = $<HTMLButtonElement>('#ready-button');
+    readyButton.hidden = !(inLobby || state.phase === 'countdown');
+    readyButton.disabled = readyPending || !socket.connected;
+    readyButton.setAttribute('aria-pressed', String(ready));
+    readyButton.classList.toggle('is-ready', ready);
+    readyButton.querySelector('b')!.textContent = ready ? t('Gotowe') : t('Mogę jechać');
+    readyButton.querySelector('span')!.textContent = ready
+      ? t('Dotknij, żeby cofnąć')
+      : t('Dotknij, kiedy chcesz ruszać');
+    $('#pad-phase').textContent = t('Okrążenie {lap} z {total}, runda {round}', {
+      lap: state.lap,
+      total: state.lapLimit,
+      round: state.round,
+    });
+    const status = inLobby
+      ? lobbyStatus(state)
+      : summaryPending
+        ? t('Koniec rundy {round}', { round: state.round })
+        : frozen
+          ? t('Zamrożenie. Przez chwilę nie skręcisz.')
+          : car.weapon
+            ? t('Przytrzymaj zakręt, żeby driftować. Obie strzałki hamują.')
+            : t('Przejedź przez złoty kryształ, żeby dostać przedmiot.');
+    if ($('#pad-status-text').textContent !== status) $('#pad-status-text').textContent = status;
+    const weaponKey = `${getLanguage()}:${car.weapon ?? ''}`;
+    if (shownWeapon !== weaponKey) {
+      shownWeapon = weaponKey;
+      const weapon = car.weapon ? weaponText(car.weapon) : null;
+      $('#weapon-icon').innerHTML = car.weapon ? icon(car.weapon) : '';
+      $('#weapon-name').textContent = weapon?.name ?? t('Jeszcze nic');
+      $('#fire-control').style.setProperty('--weapon', weapon?.color ?? '#fff');
+      $('#fire-control').classList.toggle('empty', !weapon);
+      $('#fire-control').setAttribute(
+        'aria-label',
+        weapon ? t('Użyj: {item}', { item: weapon.name }) : t('Brak przedmiotu'),
+      );
+    }
     const nowDead = !car.alive && (state.phase === 'racing' || summaryPending);
-    $('#knockout').hidden = !nowDead;
     if (nowDead && !dead) {
       reset();
       navigator.vibrate?.([100, 60, 100]);
     }
     dead = nowDead;
-    $('#pad-countdown').hidden = state.phase !== 'countdown';
-    $('#pad-countdown').textContent = String(Math.ceil(state.seconds));
+    renderOverlay(state, car.finishPlace);
     if (state.phase !== 'racing' || finished) reset();
   };
   socket.on('state', render);
   onLanguageChange(() => {
-    $('#pad-connection').textContent = socket.connected ? t('Połączono') : t('Brak połączenia');
+    renderConnection();
     if (latest) render(latest);
+    else renderOverlay(null);
   });
 }

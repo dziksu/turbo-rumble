@@ -1,6 +1,6 @@
 import { ScreenAwake } from './screen-awake.ts';
 import { onLanguageChange, t } from './i18n.ts';
-import './screen-awake.css';
+import { icon } from './icons.ts';
 
 const STORAGE_KEY = 'turbo:screen-awake';
 
@@ -36,7 +36,9 @@ export function mountScreenAwake(button: HTMLButtonElement) {
     button.setAttribute('aria-pressed', String(status === 'active'));
     button.setAttribute('aria-label', label);
     button.title = label;
-    button.textContent = status === 'active' ? '☀' : '☾';
+    button.innerHTML = icon(status === 'active' ? 'sun' : 'moon');
+    if ('labelled' in button.dataset)
+      button.append(status === 'active' ? t('Ekran nie zgaśnie') : t('Ekran może zgasnąć'));
   };
   screen.onChange = refresh;
   button.onclick = () => {

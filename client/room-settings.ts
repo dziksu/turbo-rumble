@@ -1,4 +1,12 @@
-import { bindTranslations, getLanguage, onLanguageChange, t, translateMessage } from './i18n.ts';
+import {
+  bindTranslations,
+  count,
+  getLanguage,
+  onLanguageChange,
+  t,
+  translateMessage,
+} from './i18n.ts';
+import { icon } from './icons.ts';
 import { MAPS, DEFAULT_SETTINGS, type MapId, type RaceSettings } from '../shared/maps.ts';
 import type { Snapshot } from '../shared/types.ts';
 import type { HostCommand } from '../shared/protocol.ts';
@@ -6,62 +14,73 @@ import type { GameSocket } from './core/network.ts';
 import { controllerLobbyMode } from './race-presentation.ts';
 import { toast } from './core/dom.ts';
 
-type SettingsIdentity = { host: true } | { playerId: string };
+type SettingsIdentity = { host: true } | { spectator: true } | { playerId: string };
+type Rule = 'lapLimit' | 'winningScore';
+const LIMITS = { lapLimit: [1, 9], winningScore: [6, 50] } as const;
+/** Several taps on a stepper become one saved change. */
+const SAVE_DELAY = 400;
 
-/** One authoritative setup view: inline on the host, a separate dialog on controllers. */
+const stepper = (rule: Rule, id: string, label: string, less: string, more: string) => `
+  <div class="stepper" data-rule="${rule}">
+    <label for="${id}">${label}</label>
+    <button class="button square" type="button" data-step="-1" aria-label="${less}">−</button>
+    <input id="${id}" type="number" min="${LIMITS[rule][0]}" max="${LIMITS[rule][1]}" step="1" inputmode="numeric" required />
+    <button class="button square" type="button" data-step="1" aria-label="${more}">+</button>
+  </div>`;
+
+/** One authoritative setup view: inline on the shared screen, a separate dialog on controllers. */
 export function roomSettings(
   container: HTMLElement,
   socket: GameSocket,
   identity: SettingsIdentity,
 ) {
-  const host = 'host' in identity;
-  const fields = `
-    <div class="setup-content">
-      <div class="setup-section-heading"><span>WYBIERZ TRASĘ</span><small>3 MAPY</small></div>
-      <div class="map-options" role="group" aria-label="Mapa">
-        ${Object.entries(MAPS)
-          .map(
-            ([id, map], index) => `
-          <button type="button" class="map-option" data-map="${id}" aria-pressed="false">
-            <span class="map-image"><img src="/assets/maps/${id}.png" alt="" width="800" height="450" decoding="async" /><span class="map-number">0${index + 1}</span><span class="map-selected-check" aria-hidden="true">✓</span></span>
-            <span class="map-caption"><b>${map.name}</b><span>${map.subtitle}</span></span>
-          </button>`,
-          )
-          .join('')}
-      </div>
-      <div class="setup-section-heading rules-heading"><span>USTAL ZASADY</span><small>2–8 GRACZY</small></div>
-      <div class="setup-rules">
-        <label class="setup-rule"><span>Okrążenia</span><span class="rule-control"><select id="room-laps"></select><small>NA WYŚCIG</small></span></label>
-        <label class="setup-rule"><span>Punkty do zwycięstwa</span><span class="rule-control"><input id="room-points" type="number" min="6" max="50" step="1" inputmode="numeric" required /><small>PKT</small></span></label>
-      </div>
-      <div class="setup-footer"><span class="setup-sync" id="settings-sync" role="status"></span><p id="settings-hint"></p></div>
-    </div>`;
-  container.classList.toggle('host-room-settings', host);
-  container.innerHTML = host
-    ? `<section class="race-setup" aria-labelledby="setup-title"><div class="setup-header"><p class="eyebrow">LOBBY / USTAWIENIA WYŚCIGU</p><h1 id="setup-title">Twój wyścig. <span>Twoje zasady.</span></h1><p>Wybierz scenerię rozróby. Cała ekipa widzi te same ustawienia.</p></div>${fields}</section>`
-    : `<button class="button pad-config-button" id="open-settings" type="button" aria-haspopup="dialog"><span aria-hidden="true">⚙</span><span id="settings-button-label">Konfiguracja</span></button>
-      <dialog class="controller-settings-dialog" id="controller-settings" aria-labelledby="settings-dialog-title" aria-describedby="settings-dialog-help">
-        <header class="controller-settings-header"><div><span id="admin-badge"></span><h2 id="settings-dialog-title">Ustawienia spotkania</h2><p id="settings-feedback" role="alert" hidden></p></div><button id="close-settings" type="button" aria-label="Zamknij" autofocus>×</button></header>
-        <main class="controller-settings-content"><p id="settings-dialog-help">Ustaw trasę, zasady i boty. Zmiany widzi cała ekipa.</p>${fields}
-          <section class="controller-bots" id="controller-bots" aria-labelledby="settings-bots-title"><div class="settings-bots-heading"><h3 id="settings-bots-title">Boty w pokoju</h3><button class="button subtle" id="admin-bot" type="button">+ Bot</button></div><p id="settings-bots-count"></p><div id="settings-bot-list"></div></section>
-        </main>
+  const inline = !('playerId' in identity);
+  const maps = `<div class="map-options" role="group" aria-label="Trasa">
+    ${Object.entries(MAPS)
+      .map(
+        ([id, map]) =>
+          `<button type="button" class="map-option" data-map="${id}" aria-pressed="false"><img src="/assets/maps/${id}.png" alt="" width="800" height="450" decoding="async" /><span><b>${map.name}</b><small>${map.subtitle}</small></span></button>`,
+      )
+      .join('')}</div>`;
+  const rules = `<div class="setup-rules">
+    ${stepper('lapLimit', 'room-laps', 'Okrążenia', 'Mniej okrążeń', 'Więcej okrążeń')}
+    ${stepper('winningScore', 'room-points', 'Punkty do zwycięstwa', 'Niższy próg punktów', 'Wyższy próg punktów')}
+  </div><p class="rules-summary" id="rules-summary" hidden></p>`;
+  const sync = '<span class="visually-hidden" id="settings-sync" role="status"></span>';
+  container.classList.toggle('inline-settings', inline);
+  container.innerHTML = inline
+    ? maps + rules + sync
+    : `<button class="button wide" id="open-settings" type="button" aria-haspopup="dialog"></button>
+      <dialog class="panel settings-dialog" id="controller-settings" aria-labelledby="settings-dialog-title" aria-describedby="settings-hint">
+        <header class="panel-head"><h2 id="settings-dialog-title">Ustawienia wyścigu</h2><button class="button square" id="close-settings" type="button" aria-label="Zamknij" autofocus>${icon('close')}</button></header>
+        <div class="panel-body">
+          <p class="form-error" id="settings-feedback" role="alert" hidden></p>
+          <h3>Trasa</h3>${maps}
+          <h3>Zasady</h3>${rules}
+          <section class="settings-bots" id="controller-bots" aria-labelledby="settings-bots-title"><div class="settings-bots-heading"><h3 id="settings-bots-title">Boty</h3><button class="button" id="admin-bot" type="button">+ Bot</button></div><div id="settings-bot-list"></div></section>
+          <p id="settings-hint"></p>${sync}
+        </div>
       </dialog>`;
   bindTranslations(container);
-  const maps = [...container.querySelectorAll<HTMLButtonElement>('.map-option')],
-    laps = container.querySelector<HTMLSelectElement>('#room-laps')!,
-    points = container.querySelector<HTMLInputElement>('#room-points')!,
-    hint = container.querySelector<HTMLElement>('#settings-hint')!,
-    sync = container.querySelector<HTMLElement>('#settings-sync')!,
+  const mapButtons = [...container.querySelectorAll<HTMLButtonElement>('.map-option')],
+    steppers = [...container.querySelectorAll<HTMLElement>('.stepper')].map((element) => ({
+      rule: element.dataset.rule as Rule,
+      input: element.querySelector<HTMLInputElement>('input')!,
+      buttons: [...element.querySelectorAll<HTMLButtonElement>('button')],
+    })),
+    summary = container.querySelector<HTMLElement>('#rules-summary')!,
+    hint = container.querySelector<HTMLElement>('#settings-hint'),
+    syncStatus = container.querySelector<HTMLElement>('#settings-sync')!,
     dialog = container.querySelector<HTMLDialogElement>('#controller-settings'),
     openButton = container.querySelector<HTMLButtonElement>('#open-settings'),
     feedback = container.querySelector<HTMLElement>('#settings-feedback');
-  for (let i = 1; i <= 9; i++) laps.add(new Option(String(i), String(i)));
   let latest: Snapshot | null = null,
     signature = '',
     botSignature = '',
-    pointsDraft = false,
     saving = false,
-    pending: RaceSettings | null = null;
+    draft: Partial<RaceSettings> = {},
+    pending: RaceSettings | null = null,
+    timer: ReturnType<typeof setTimeout> | undefined;
   const clearError = () => {
     if (feedback) {
       feedback.hidden = true;
@@ -76,58 +95,60 @@ export function roomSettings(
     } else toast(message);
   };
   const canEdit = (state: Snapshot) =>
-    host || ('playerId' in identity && state.adminId === identity.playerId);
+    'host' in identity || ('playerId' in identity && state.adminId === identity.playerId);
+  const open = (state: Snapshot) => (inline ? state.phase === 'lobby' : controllerLobbyMode(state));
+  const discardDraft = () => {
+    clearTimeout(timer);
+    draft = {};
+  };
+  const display = () => ({ ...(pending ?? latest?.settings ?? DEFAULT_SETTINGS), ...draft });
   const render = (state: Snapshot) => {
     latest = state;
     if (feedback?.dataset.source) feedback.textContent = translateMessage(feedback.dataset.source);
-    const inLobby = host ? state.phase === 'lobby' : controllerLobbyMode(state);
-    if (!inLobby && dialog?.open) dialog.close();
-    container.hidden = !inLobby;
-    const settings = state.settings ?? DEFAULT_SETTINGS,
-      editable = canEdit(state) && inLobby,
-      next = JSON.stringify(settings);
-    if (next !== signature) pointsDraft = false;
-    const display = pending ?? settings;
-    if (pending || !pointsDraft) points.value = String(display.winningScore);
-    laps.value = String(display.lapLimit);
-    signature = next;
-    for (const map of maps) {
-      const selected = map.dataset.map === display.mapId;
-      map.setAttribute('aria-pressed', String(selected));
-      map.classList.toggle('selected', selected);
-      map.disabled = !editable || saving || !socket.connected;
+    const inLobby = open(state);
+    if (!inLobby) {
+      discardDraft();
+      if (dialog?.open) dialog.close();
     }
-    for (const field of [laps, points]) field.disabled = !editable || saving || !socket.connected;
-    sync.textContent = saving
-      ? t('Zapisywanie…')
-      : !socket.connected
-        ? t('Łączenie…')
-        : t('Widoczne dla całej ekipy');
-    sync.classList.toggle('saving', saving || !socket.connected);
-    const name = state.cars.find((car) => car.id === state.adminId)?.name ?? t('pierwszy gracz');
-    hint.textContent = !canEdit(state)
-      ? t('Host lub {name} może zmienić zasady.', { name })
-      : t('Zmiany zapisują się automatycznie i cofają gotowość graczy.');
-    if (!host) {
-      const admin = canEdit(state),
+    container.hidden = !inLobby;
+    const editor = canEdit(state),
+      editable = editor && inLobby && socket.connected,
+      next = JSON.stringify(state.settings ?? DEFAULT_SETTINGS);
+    // Another administrator changed the rules: their saved version wins over an unsent draft.
+    if (next !== signature && !saving) discardDraft();
+    signature = next;
+    const shown = display();
+    for (const map of mapButtons) {
+      map.setAttribute('aria-pressed', String(map.dataset.map === shown.mapId));
+      map.disabled = !editable || saving;
+    }
+    for (const { rule, input, buttons } of steppers) {
+      const [min, max] = LIMITS[rule];
+      if (document.activeElement !== input) input.value = String(shown[rule]);
+      input.disabled = !editable;
+      buttons[0].disabled = !editable || shown[rule] <= min;
+      buttons[1].disabled = !editable || shown[rule] >= max;
+    }
+    container.querySelector<HTMLElement>('.setup-rules')!.hidden = !editor;
+    summary.hidden = editor;
+    summary.textContent = t('{laps}, do wygranej {points}', {
+      laps: count('laps', shown.lapLimit),
+      points: count('points', shown.winningScore),
+    });
+    const status = saving ? t('Zapisywanie…') : '';
+    if (syncStatus.textContent !== status) syncStatus.textContent = status;
+    if (!inline) {
+      const name = state.cars.find((car) => car.id === state.adminId)?.name ?? t('pierwszy gracz'),
         botButton = container.querySelector<HTMLButtonElement>('#admin-bot')!,
         botList = container.querySelector<HTMLElement>('#settings-bot-list')!,
         bots = state.cars.filter((car) => car.bot);
-      container.querySelector('#settings-button-label')!.textContent = admin
-        ? t('Konfiguracja')
-        : t('Trasa i zasady');
-      container.querySelector('#admin-badge')!.textContent = admin ? 'ADMIN' : t('Podgląd');
-      container.querySelector('#settings-dialog-help')!.textContent = admin
-        ? t('Ustaw trasę, zasady i boty. Zmiany widzi cała ekipa.')
-        : t('Ustawieniami zarządza {name}.', { name });
-      container.querySelector<HTMLElement>('#controller-bots')!.hidden = !admin;
-      container.querySelector('#settings-bots-count')!.textContent = t(
-        'Boty: {count} · Miejsca: {players}/8',
-        { count: bots.length, players: state.cars.length },
-      );
-      botButton.disabled = !editable || saving || state.cars.length >= 8 || !socket.connected;
-      const nextBots =
-        `${getLanguage()}:${admin}:` + bots.map((bot) => `${bot.id}:${bot.name}`).join('|');
+      openButton!.textContent = editor ? t('Trasa, zasady i boty') : t('Zobacz trasę i zasady');
+      hint!.textContent = editor
+        ? t('Wszyscy od razu widzą zmiany i muszą jeszcze raz potwierdzić gotowość.')
+        : t('Trasę i zasady wybiera {name}.', { name });
+      container.querySelector<HTMLElement>('#controller-bots')!.hidden = !editor;
+      botButton.disabled = !editable || saving || state.cars.length >= 8;
+      const nextBots = `${getLanguage()}:` + bots.map((bot) => `${bot.id}:${bot.name}`).join('|');
       if (nextBots !== botSignature) {
         botSignature = nextBots;
         botList.replaceChildren();
@@ -135,14 +156,14 @@ export function roomSettings(
           const row = document.createElement('div');
           row.className = 'settings-bot-row';
           const badge = document.createElement('span');
-          badge.className = 'settings-bot-avatar';
+          badge.className = 'player-number';
           badge.style.background = bot.color;
           badge.textContent = String(bot.slot + 1);
           const name = document.createElement('b');
           name.textContent = bot.name;
           const remove = document.createElement('button');
           remove.type = 'button';
-          remove.className = 'button remove-bot-button';
+          remove.className = 'button';
           remove.textContent = t('Usuń');
           remove.setAttribute('aria-label', t('Usuń bota {name}', { name: bot.name }));
           remove.onclick = () => void runCommand({ action: 'remove', id: bot.id });
@@ -151,18 +172,16 @@ export function roomSettings(
         }
         if (!bots.length) {
           const empty = document.createElement('p');
-          empty.className = 'settings-bots-empty';
-          empty.textContent = t('Brak botów. Dodaj rywali do wyścigu.');
+          empty.textContent = t('Nie ma jeszcze botów.');
           botList.append(empty);
         }
       }
       for (const remove of botList.querySelectorAll<HTMLButtonElement>('button'))
-        remove.disabled = !editable || saving || !socket.connected;
+        remove.disabled = !editable || saving;
     }
   };
   const runCommand = async (command: HostCommand) => {
-    if (!latest || saving || !socket.connected || !canEdit(latest) || !controllerLobbyMode(latest))
-      return;
+    if (!latest || saving || !socket.connected || !canEdit(latest) || !open(latest)) return;
     clearError();
     saving = true;
     render(latest);
@@ -176,18 +195,18 @@ export function roomSettings(
       if (latest) render(latest);
     }
   };
-  const save = async (patch: Partial<RaceSettings>) => {
-    if (
-      !latest ||
-      saving ||
-      !socket.connected ||
-      !canEdit(latest) ||
-      !(host ? latest.phase === 'lobby' : controllerLobbyMode(latest))
-    )
+  const save = async () => {
+    if (saving) {
+      timer = setTimeout(() => void save(), SAVE_DELAY);
       return;
-    const settings = { ...(latest.settings ?? DEFAULT_SETTINGS), ...patch };
+    }
+    if (!latest || !socket.connected || !canEdit(latest) || !open(latest)) {
+      discardDraft();
+      return;
+    }
+    const settings = { ...(latest.settings ?? DEFAULT_SETTINGS), ...draft };
+    discardDraft();
     if (JSON.stringify(settings) === signature) {
-      pointsDraft = false;
       render(latest);
       return;
     }
@@ -199,26 +218,40 @@ export function roomSettings(
       const result = await socket
         .timeout(3000)
         .emitWithAck('host', { action: 'settings', settings });
-      if (!result.ok) throw new Error(result.error);
-    } catch (error) {
-      reportError((error as Error).message);
+      if (!result.ok) reportError(result.error);
+    } catch {
+      reportError('Nie udało się połączyć z pokojem.');
     } finally {
-      saving = pointsDraft = false;
+      saving = false;
       pending = null;
       if (latest) render(latest);
     }
   };
-  for (const map of maps) map.onclick = () => void save({ mapId: map.dataset.map as MapId });
-  laps.onchange = () => void save({ lapLimit: Number(laps.value) });
-  points.oninput = () => {
-    pointsDraft = true;
+  const change = (patch: Partial<RaceSettings>, delay = 0) => {
+    draft = { ...draft, ...patch };
+    clearTimeout(timer);
+    timer = setTimeout(() => void save(), delay);
+    if (latest) render(latest);
   };
-  points.onchange = () => {
-    if (points.reportValidity()) void save({ winningScore: Number(points.value) });
-  };
-  points.onkeydown = (event) => {
-    if (event.key === 'Enter') points.blur();
-  };
+  for (const map of mapButtons) map.onclick = () => change({ mapId: map.dataset.map as MapId });
+  for (const { rule, input, buttons } of steppers) {
+    const [min, max] = LIMITS[rule];
+    for (const button of buttons)
+      button.onclick = () =>
+        change(
+          { [rule]: Math.min(max, Math.max(min, display()[rule] + Number(button.dataset.step))) },
+          SAVE_DELAY,
+        );
+    input.onchange = () => {
+      if (input.reportValidity()) change({ [rule]: Number(input.value) });
+    };
+    input.onblur = () => {
+      if (latest) render(latest);
+    };
+    input.onkeydown = (event) => {
+      if (event.key === 'Enter') input.blur();
+    };
+  }
   if (dialog && openButton) {
     openButton.onclick = () => {
       if (latest && controllerLobbyMode(latest) && !dialog.open) {

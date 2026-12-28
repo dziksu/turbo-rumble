@@ -1,5 +1,5 @@
 import type { Result } from '../shared/types.ts';
-import { t } from './i18n.ts';
+import { count, t } from './i18n.ts';
 
 /** Use the server's places; score ties may have been resolved by race progress. */
 export function resultsPodium(results: readonly Result[]) {
@@ -21,24 +21,23 @@ export function resultsPodium(results: readonly Result[]) {
     row.style.setProperty('--car-color', result.color);
     const place = document.createElement('b');
     place.className = 'result-place';
-    place.textContent = String(result.place).padStart(2, '0');
+    place.textContent = String(result.place);
     const name = document.createElement('span');
     name.className = 'result-name';
     name.textContent = result.name;
-    const score = document.createElement('strong');
+    const score = document.createElement('span');
     score.className = 'result-score';
-    score.textContent = result.score + ' ' + t('PKT');
-    if (top) {
-      const medal = document.createElement('span');
-      medal.className = 'podium-medal';
-      medal.setAttribute('aria-hidden', 'true');
-      medal.textContent = result.place === 1 ? '★' : '◆';
-      row.append(medal);
-    }
+    score.textContent = count('points', result.score);
     row.append(place, name, score);
     (top ? podium : remaining).append(row);
   }
   board.append(podium);
   if (remaining.childElementCount) board.append(remaining);
   return board;
+}
+
+/** Large display names shrink with their longest word instead of overflowing the panel. */
+export function displaySize(text: string, largest: number, width: number) {
+  const longest = Math.max(1, ...text.split(/\s+/).map((word) => word.length));
+  return Math.min(largest, width / (longest * 0.76));
 }

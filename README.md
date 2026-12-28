@@ -1,14 +1,33 @@
 # Turbo Rumble
 
-Browser-based party racing for **2–8 players**. Share one screen on a computer or TV and use your phones as controllers. Three maps, drifting, rockets, mines, nitro and a podium at the end of every match. Keyboard controls and bots are also supported. Available in English and Polish.
+A free party racing game for **2 to 8 people** that runs in the browser. Everyone watches one screen on a TV, projector or computer and steers with a phone. There are three tracks, drifting, five items and a podium at the end of every match. You can also race with a keyboard or add bots. The game is in English and Polish.
 
 All original application code was written using **OpenAI Codex** (primarily **GPT-6.1 Sol**), with requirements, design direction and playtesting feedback provided by Benjamin Rast.
 
 **[Play now → turborumble.rastwork.pl](https://turborumble.rastwork.pl/)**
 
-![Turbo Rumble gameplay: an eight-car race on Sundown Junction with items and live standings](docs/gameplay.png)
+![Turbo Rumble gameplay: an eight-car race on Sundown Junction with explosions and live standings](docs/gameplay.png)
 
-Create a room on the shared screen, then scan its QR code or enter the room code on each phone. The hosted game works across different networks. Use **Share room** to send an invitation with **Watch live race** and **Join as controller** options plus a phone QR code. Lobby QR codes open the controller directly (returning players reconnect; new players enter a nickname). Spectators watch without taking a player slot or gaining host controls.
+## Start a game
+
+1. Open the game on the big screen and choose **Create a room**.
+2. Scan the QR code with each phone, or type the room code. Phones can be on a different network.
+3. The first person in becomes the room admin and picks the track, laps, points to win and bots.
+4. Everyone taps **I'm ready** and the race starts in five seconds.
+
+| Home page                                                                                  | Room                                                                                          |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| ![Home page with buttons to create a room or join with a code](docs/screenshots/home.webp) | ![Room with a QR code, eight seats, three tracks and race rules](docs/screenshots/lobby.webp) |
+
+**Share** in the room sends an invitation link. People who open it can play on their own device or just watch. Watching doesn't take a seat or give any control over the room. If a player's phone drops out, scanning the code again brings back their car.
+
+### Your phone is the controller
+
+The controller works upright and sideways, and shows the item you're carrying.
+
+![Three phone screens: getting ready, race setup and driving with a Pulse item](docs/screenshots/phones.webp)
+
+![Controller held sideways with two steering buttons and an item button](docs/screenshots/phone-landscape.webp)
 
 ## Run locally
 
@@ -23,11 +42,35 @@ Open **http://localhost:4317**, create a room and scan the QR code with your pho
 
 ## How to play
 
-- Acceleration is automatic. Steer left or right; press both directions to brake, then keep holding once stopped to reverse. Release to drive forward again.
-- Hold a turn to drift. Collect and use items, stay on the track and keep up with the shared camera.
-- Keyboard: **A/D** or **←/→** to steer, **Space** to use an item, **↓** to brake and hold at a stop to reverse.
+- The gas is always on. Steer left or right, and hold a turn to drift.
+- Press both directions to brake. Keep holding once you've stopped to reverse.
+- Drive over gold crystals to get an item, stay on the track and keep up with the shared camera. If you fall behind or drop into a hole, you're out until the next round.
+- Everyone starts with 5 points. Reach the target first, or be in the lead when the laps run out.
 - When two racers remain, time limits are lifted: finish all laps to earn +2 points for first place and +1 for second. Eliminating a rival still ends the round as usual.
-- The host or first player chooses the map and rules. The countdown starts when everyone is ready.
+- Keyboard: **A/D** or **←/→** to steer, **Space** to use an item, **↓** to brake and hold at a stop to reverse.
+
+| Item   | What it does                                             |
+| ------ | -------------------------------------------------------- |
+| Nitro  | A burst of speed. The flames burn whoever is behind you. |
+| Rocket | Flies straight ahead. A direct hit knocks a car out.     |
+| Mine   | Drops behind your car and waits.                         |
+| Frost  | Locks a rival's steering for 1.6 seconds.                |
+| Pulse  | Shoves away every car near you.                          |
+
+### Tracks
+
+**Sundown Junction** is a canyon with a ravine jump, shown at the top of this page.
+
+| Timber Run                                                                      | Aloha Inferno                                                                          |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| ![Cars dodging logs on the forest track](docs/screenshots/race-timber-run.webp) | ![Cars heading for a ramp over a lava river](docs/screenshots/race-aloha-inferno.webp) |
+| Forest, logs and river jumps                                                    | Hawaii, with lava to clear                                                             |
+
+### Scores
+
+| After each round                                                                              | At the end of the match                                                                 |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| ![Round summary with points gained and totals for eight players](docs/screenshots/round.webp) | ![Final podium with the winner and the remaining places](docs/screenshots/results.webp) |
 
 ## Development and hosting
 

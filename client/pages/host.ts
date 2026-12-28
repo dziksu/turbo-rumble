@@ -8,14 +8,16 @@ import {
   getLanguage,
   bindTranslations,
   translateMessage,
+  count,
+  listNames,
 } from '../i18n.ts';
-import { lobbyReadiness, playerReadiness } from '../lobby-readiness.ts';
+import { lobbyReadiness, playerReadiness, waitingFor } from '../lobby-readiness.ts';
 import { rankStandings } from '../standings.ts';
 import { waitingForSummary } from '../race-presentation.ts';
-import { resultsPodium } from '../results.ts';
+import { displaySize, resultsPodium } from '../results.ts';
+import { icon } from '../icons.ts';
 import { roomAdmin } from '../room-admin.ts';
 import { roomSettings } from '../room-settings.ts';
-import { MAPS, DEFAULT_SETTINGS } from '../../shared/maps.ts';
 import QRCode from 'qrcode';
 import { roomLinks } from '../core/room-links.ts';
 import { app, $, header, toast } from '../core/dom.ts';
@@ -24,7 +26,12 @@ import { connectGame, createInput, type GameSocket } from '../core/network.ts';
 import { getScene } from '../core/scene.ts';
 import { Sound } from '../audio.ts';
 import type { GameScene } from '../scene.ts';
-import { type Session, type ConnectionSession, type Snapshot } from '../../shared/types.ts';
+import {
+  type CarState,
+  type Session,
+  type ConnectionSession,
+  type Snapshot,
+} from '../../shared/types.ts';
 import type { HostCommand } from '../../shared/protocol.ts';
 const sound = new Sound();
 let spectator = false;
@@ -79,75 +86,56 @@ export async function hostPage(code: string, watch = false) {
   }
   if (!watch) localStorage.setItem('turbo:host:' + code, JSON.stringify(session));
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-  document.body.className = 'host-page';
-  app.innerHTML = /* HTML */ `${header(`<div class="host-track"><span class="live-dot"></span> <span id="host-map-name">SUNDOWN CIRCUIT XL</span> <b id="host-map-index">01</b></div><div class="host-actions"><span id="host-admin"></span><a class="button subtle room-share" id="share-room" href="/room/${code}" target="_blank" rel="noopener">${watch ? 'Dołącz jako kontroler' : 'Udostępnij pokój'}</a><span id="host-connection" class="connection">Łączenie…</span><button class="icon-button" id="sound-toggle" aria-label="Włącz dźwięk">♪</button><button class="icon-button screen-awake-button" id="screen-awake" type="button"></button><button class="icon-button" id="fullscreen" aria-label="Pełny ekran">⛶</button></div>`)}
-    <main class="arena">
-      <div class="game-viewport">
-        <div id="game-world"></div>
-        <div class="race-vignette"></div>
-        <div id="race-hud" hidden>
-          <div class="lap-banner">
-            <small>OKRĄŻENIE</small><b id="lap-value">1<span>/3</span></b>
-          </div>
-          <div class="standings" id="standings"></div>
-          <div class="room-chip">POKÓJ <b>${code}</b></div>
-          <div class="race-bottom">
-            <span id="round-number">RUNDA 1</span><span id="keyboard-hint"></span>
-          </div>
-        </div>
-        <div id="host-center" class="host-center" hidden></div>
-        <section id="host-settings"></section>
-        <aside class="lobby-panel" id="lobby-panel">
-          <div class="join-panel-title">
-            <span class="card-kicker">WEŹ TELEFON I DOŁĄCZ</span><span class="small-dot"></span>
-          </div>
-          <div class="room-join">
-            <img id="join-qr" alt="Zeskanuj, aby dołączyć telefonem" />
-            <div>
-              <small>KOD POKOJU</small><strong>${code}</strong
-              ><a
-                id="join-link"
-                href="/join?code=${code}&mode=controller"
-                target="_blank"
-                rel="noopener"
-                >Otwórz pad ↗</a
-              >
-            </div>
-          </div>
-          <p id="network-instruction" class="network-instruction">
-            Ładowanie adresu dla telefonów…
-          </p>
-          <div class="players-heading">
-            <b>NA LINII STARTU</b><span id="player-count">0 / 8</span>
-            <strong
-              id="lobby-ready-count"
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-            ></strong>
-            <div class="ready-progress" aria-hidden="true"><span></span></div>
-          </div>
-          <div id="lobby-players" class="lobby-players"></div>
-          <div class="lobby-tools" ${watch ? 'hidden' : ''}>
-            <button class="button subtle" id="add-keyboard">+ Klawiatura</button
-            ><button class="button subtle" id="add-bot">+ Bot</button>
-          </div>
-          <button
-            class="button primary start-button"
-            id="start-race"
-            ${watch ? 'hidden' : ''}
-            disabled
-          >
-            Start wyścigu <span>→</span>
-          </button>
-          <p class="lobby-footnote" id="start-help">
-            Pierwszy gracz jest adminem. Wszyscy gotowi? Start za 5 sekund.
-          </p>
-        </aside>
-        <div class="loading-badge" id="loading">PRZYGOTOWUJĘ TOR…</div>
-        <dialog class="results-panel" id="results" aria-labelledby="results-title"></dialog>
+  document.body.className = 'tv host-page';
+  app.innerHTML = /* HTML */ `<div class="host-shell" data-phase="lobby">
+    <main class="game-viewport">
+      <div id="game-world"></div>
+      <div id="race-hud" hidden>
+        <ol class="standings" id="standings"></ol>
+        <p class="lap-banner" id="lap-value"></p>
+        <p class="hud-chip hud-round" id="round-number"></p>
+        <p class="hud-chip hud-keys" id="keyboard-hint" hidden></p>
+        <p class="hud-chip hud-room">Pokój <b>${code}</b></p>
       </div>
-    </main>`;
+      <div id="host-center" class="host-center" hidden></div>
+      <div class="lobby" id="lobby-panel">
+        <section class="lobby-join slant" aria-labelledby="scan-title">
+          <h2 id="scan-title">Zeskanuj i graj</h2>
+          <img id="join-qr" width="428" height="428" alt="Zeskanuj, aby dołączyć telefonem" />
+          <p>
+            <span>albo wpisz ten kod na stronie</span><br /><b id="network-instruction"
+              >${location.host}</b
+            >
+          </p>
+          <strong class="room-code">${code}</strong>
+          <a id="join-link" href="/join?code=${code}&mode=controller" target="_blank" rel="noopener"
+            >Steruj z tego urządzenia</a
+          >
+        </section>
+        <section class="lobby-main" aria-labelledby="lobby-ready-count">
+          <div class="lobby-heading">
+            <h1 id="lobby-ready-count" role="status" aria-live="polite" aria-atomic="true"></h1>
+            <span id="player-count"></span>
+          </div>
+          <ul id="lobby-players" class="lobby-players"></ul>
+          <div id="host-settings"></div>
+          <div class="lobby-tools" ${watch ? 'hidden' : ''}>
+            <button class="button" id="add-keyboard">+ Klawiatura</button
+            ><button class="button" id="add-bot">+ Bot</button>
+            <button class="button cta" id="start-race" disabled>
+              <span>Start wyścigu</span>${icon('arrow')}
+            </button>
+          </div>
+          <p class="lobby-help" id="start-help" role="status"></p>
+        </section>
+      </div>
+      <p class="hud-chip loading-badge" id="loading">Ładowanie trasy…</p>
+      <dialog class="results-panel" id="results" aria-labelledby="results-title"></dialog>
+    </main>
+    ${header(
+      `<div class="host-actions"><span id="host-connection" class="connection">Łączenie…</span><span id="host-admin"></span><a class="button room-share" id="share-room" href="/room/${code}" target="_blank" rel="noopener">${watch ? 'Zagraj też' : 'Udostępnij'}</a><button class="button square" id="sound-toggle"></button><button class="button square" id="screen-awake" type="button"></button><button class="button square" id="fullscreen" aria-label="Pełny ekran">${icon('full')}</button></div>`,
+    )}
+  </div>`;
   mountLanguageSwitch(app);
   mountScreenAwake($<HTMLButtonElement>('#screen-awake'));
   $('#results').addEventListener('cancel', (event) => {
@@ -171,22 +159,23 @@ export async function hostPage(code: string, watch = false) {
         .catch(() => toast('Pełny ekran nie jest dostępny w tej przeglądarce.'));
   };
   const links = await roomLinks(code);
-  const base = links.base,
-    url = links.controller;
+  const url = links.controller;
   $('#share-room').setAttribute('href', watch ? links.controller : links.room);
   $('#join-link').setAttribute('href', url);
-  $('#network-instruction').textContent = t('Otwórz na telefonie · {address}', {
-    address: base.replace(/^https?:\/\//, ''),
-  });
+  $('#network-instruction').textContent = links.base.replace(/^https?:\/\//, '');
   $<HTMLImageElement>('#join-qr').src = await QRCode.toDataURL(url, {
-    width: 220,
-    margin: 1,
-    color: { dark: '#19293a', light: '#fffaf0' },
+    width: 856,
+    margin: 0,
+    color: { dark: '#172536', light: '#ffffff' },
   });
   const socket = connectGame(session);
   hostSocket = socket;
+  updateSettings = roomSettings(
+    $('#host-settings'),
+    socket,
+    watch ? { spectator: true } : { host: true },
+  );
   if (!watch) {
-    updateSettings = roomSettings($('#host-settings'), socket, { host: true });
     updateAdmin = roomAdmin($('#host-admin'), socket, { host: true });
   }
   const hostConnected = new Promise<void>((resolve) => socket.once('connect', resolve));
@@ -223,9 +212,6 @@ export async function hostPage(code: string, watch = false) {
   }
   onLanguageChange(() => {
     audioControls.refresh();
-    $('#network-instruction').textContent = t('Otwórz na telefonie · {address}', {
-      address: base.replace(/^https?:\/\//, ''),
-    });
     $('#host-connection').textContent = socket.connected ? 'Online' : t('Łączenie…');
     renderHost(current);
   });
@@ -252,12 +238,6 @@ let scoreRoom = '',
 let disposeResultsText: (() => void) | undefined;
 function renderHost(state: Snapshot | null) {
   if (!state) return;
-  const settings = state.settings ?? DEFAULT_SETTINGS;
-  $('#host-map-name').textContent = MAPS[settings.mapId].name.toUpperCase();
-  $('#host-map-index').textContent = String(Object.keys(MAPS).indexOf(settings.mapId) + 1).padStart(
-    2,
-    '0',
-  );
   updateSettings?.(state);
   updateAdmin?.(state);
   const lobby = state.phase === 'lobby';
@@ -266,7 +246,7 @@ function renderHost(state: Snapshot | null) {
   $('#race-hud').hidden = !['racing', 'countdown'].includes(state.phase);
   const resultDialog = $<HTMLDialogElement>('#results');
   if ((state.phase !== 'finished' || summaryPending) && resultDialog.open) resultDialog.close();
-  $('.game-viewport').dataset.phase = state.phase;
+  $('.host-shell').dataset.phase = summaryPending ? 'racing' : state.phase;
   if (scoreRoom !== state.code) {
     scoreRoom = state.code;
     scorePhase = '';
@@ -284,231 +264,271 @@ function renderHost(state: Snapshot | null) {
   scorePhase = state.phase;
   const rankedCars = rankStandings(state.cars);
   if (lobby) {
-    $('#player-count').textContent = `${state.cars.length} / 8`;
+    $('#player-count').textContent = t('{players} z 8 miejsc zajętych', {
+      players: state.cars.length,
+    });
     const readiness = lobbyReadiness(state.cars);
     const readyCount = $('#lobby-ready-count');
-    const readyText = t('Gotowi: {ready}/{total}', readiness);
+    const readyText = readiness.total
+      ? t('Gotowi: {ready} z {total}', readiness)
+      : t('Nikogo tu jeszcze nie ma');
     if (readyCount.textContent !== readyText) readyCount.textContent = readyText;
-    readyCount.dataset.complete = String(
-      readiness.total > 0 && readiness.ready === readiness.total,
-    );
-    $('.ready-progress').style.setProperty(
-      '--ready-progress',
-      `${readiness.total ? (readiness.ready / readiness.total) * 100 : 0}%`,
-    );
-    const list = $('#lobby-players');
-    const signature = state.cars
-      .map(
-        (c) =>
-          `${getLanguage()}:${c.id}:${c.ready}:${c.connected}:${c.bot}:${c.name}:${state.adminId}`,
-      )
-      .join('|');
-    if (list.dataset.signature !== signature) {
-      list.dataset.signature = signature;
-      list.replaceChildren();
-      for (const c of state.cars) {
-        const row = document.createElement('div');
-        row.className = 'lobby-player';
-        row.dataset.readiness = playerReadiness(c);
-        const badge = document.createElement('span');
-        badge.className = 'player-avatar';
-        badge.style.background = c.color;
-        badge.textContent = String(c.slot + 1);
-        const name = document.createElement('b');
-        name.textContent = c.name;
-        if (state.adminId === c.id) {
-          const admin = document.createElement('span');
-          admin.className = 'lobby-admin';
-          admin.textContent = 'ADMIN';
-          name.append(admin);
-        }
-        name.title = c.name + (state.adminId === c.id ? ' · ADMIN' : '');
-        const status = document.createElement('small');
-        status.textContent = c.bot
-          ? t('✓ BOT')
-          : !c.connected
-            ? t('! BRAK POŁĄCZENIA')
-            : c.ready
-              ? t('✓ GOTOWY')
-              : t('○ NIE GOTOWY');
-        status.className = 'lobby-ready-badge';
-        const remove = document.createElement('button');
-        remove.textContent = '×';
-        remove.className = 'remove-player';
-        remove.setAttribute('aria-label', t('Usuń gracza {name}', { name: c.name }));
-        remove.onclick = () => void hostCommand('remove', c.id).catch((e) => toast(e.message));
-        row.append(badge, name, status);
-        if (!spectator) row.append(remove);
-        list.append(row);
-      }
-      if (!state.cars.length) {
-        const empty = document.createElement('p');
-        empty.className = 'empty-lobby';
-        empty.textContent = t('Pierwszy na starcie? To miejsce jest twoje.');
-        list.append(empty);
-      }
-    }
+    renderSeats(state);
     $<HTMLButtonElement>('#start-race').disabled =
       !state.canStart || !scene || !$('#loading').hidden;
-    $('#start-help').textContent = spectator
-      ? t('Oglądasz pokój. Wyścig rozpoczyna host i gracze.')
-      : state.canStart
-        ? t('Wszyscy gotowi — automatyczny start za 5 sekund.')
-        : state.cars.length < 2
-          ? t('Pierwszy gracz jest adminem. Wszyscy gotowi? Start za 5 sekund.')
-          : t('Potwierdź gotowość na swoim padzie lub klawiaturze.');
+    const help = lobbyHelp(state);
+    if ($('#start-help').textContent !== help) $('#start-help').textContent = help;
     $<HTMLButtonElement>('#add-bot').disabled = state.cars.length >= 8;
     const keyboard = state.cars.find((car) => car.id === keyboardId);
     $<HTMLButtonElement>('#add-keyboard').disabled = !keyboard && state.cars.length >= 8;
     $('#add-keyboard').textContent = keyboard
       ? keyboard.ready
-        ? t('✓ Gotowy · cofnij')
-        : t('Jestem gotowy')
+        ? t('Cofnij gotowość')
+        : t('Gotowe')
       : t('+ Klawiatura');
   }
-  $('#lap-value').innerHTML = `${state.lap}<span>/${state.lapLimit}</span>`;
-  $('#round-number').textContent = t('RUNDA {round}', { round: state.round });
-  $('#keyboard-hint').textContent = keyboardId
-    ? t('A / D lub ← / → · SPACJA = BROŃ · ↓ = HAMULEC / COFANIE')
-    : '';
-  const standings = $('#standings');
-  standings.replaceChildren();
-  standings.style.setProperty('--score-rows', String(Math.max(1, state.cars.length)));
-  standings.setAttribute('aria-label', t('Punktacja wyścigu'));
-  for (const [i, c] of rankedCars.entries()) {
-    const row = document.createElement('div');
-    row.className = 'standing' + (!c.alive ? ' out' : '');
-    row.style.setProperty('--car-color', c.color);
-    const rank = document.createElement('span');
-    rank.className = 'rank';
-    rank.textContent = String(i + 1);
-    const name = document.createElement('b');
-    name.className = 'standing-name';
-    name.textContent = c.name;
-    name.title = c.name;
-    const score = document.createElement('strong');
-    score.className = 'standing-score';
-    score.append(String(c.score));
-    const unit = document.createElement('small');
-    unit.textContent = t('PKT');
-    score.append(unit);
-    const weapon = document.createElement('span');
-    weapon.className = 'standing-weapon';
-    weapon.textContent = c.finishPlace
-      ? '🏁'
-      : !c.alive
-        ? '×'
-        : c.weapon
-          ? weaponText(c.weapon).icon
-          : '·';
-    weapon.setAttribute(
-      'aria-label',
-      c.finishPlace
-        ? t('META · {place}. MIEJSCE', { place: c.finishPlace })
-        : !c.alive
-          ? t('Poza rundą')
-          : c.weapon
-            ? weaponText(c.weapon).name
-            : t('Brak przedmiotu'),
-    );
-    row.append(rank, name, score, weapon);
-    standings.append(row);
-  }
+  renderHud(state, rankedCars);
   const center = $('#host-center');
   center.hidden = !['countdown', 'segment', 'paused'].includes(state.phase) || summaryPending;
-  center.className = 'host-center ' + state.phase;
-  center.replaceChildren();
-  if (state.phase === 'countdown') {
-    const small = document.createElement('small');
-    small.textContent = t('TRZYMAJ SIĘ TORU');
-    const big = document.createElement('b');
-    big.textContent = String(Math.ceil(state.seconds) || 'GO');
-    center.append(small, big);
-  }
-  if (state.phase === 'segment') {
-    const small = document.createElement('small');
-    small.textContent = t('RUNDA {round} ZAKOŃCZONA', { round: state.round });
-    const title = document.createElement('b');
-    title.textContent = t('Punktacja po rundzie');
-    const scores = document.createElement('div');
-    scores.className = 'round-scores';
-    for (const c of rankedCars) {
-      const row = document.createElement('div');
-      row.className = 'round-score';
-      row.style.setProperty('--car-color', c.color);
-      const name = document.createElement('span');
-      name.textContent = c.name;
-      name.title = c.name;
-      const total = document.createElement('strong');
-      total.textContent = c.score + ' ' + t('PKT');
-      const change = document.createElement('b'),
-        delta = roundChanges.get(c.id);
-      change.className =
-        'round-delta' +
-        (delta !== undefined && delta > 0
-          ? ' positive'
-          : delta !== undefined && delta < 0
-            ? ' negative'
-            : '');
-      change.textContent = delta === undefined ? '' : delta > 0 ? '+' + delta : String(delta);
-      change.setAttribute(
-        'aria-label',
-        delta === undefined
-          ? ''
-          : t('Zmiana punktów: {delta}', {
-              delta: (delta > 0 ? '+' : '') + delta,
-            }),
-      );
-      row.append(name, change, total);
-      scores.append(row);
-    }
-    const next = document.createElement('p');
-    next.className = 'round-next';
-    next.textContent = t('Za chwilę kolejny start');
-    center.append(small, title, scores, next);
-  }
-  if (state.phase === 'paused') {
-    const title = document.createElement('b');
-    title.textContent = t('PAUZA');
-    const text = document.createElement('p');
-    text.textContent = t('Czekamy na połączenie z ekranem hosta.');
-    center.append(title, text);
-  }
+  renderCenter(center, state, rankedCars);
   if (state.phase === 'finished' && !summaryPending) {
-    const results = $('#results');
-    if (
-      results.dataset.tick !==
-      getLanguage() + String(state.results.map((r) => r.id + r.score).join())
-    ) {
-      results.dataset.tick = getLanguage() + state.results.map((r) => r.id + r.score).join();
-      results.innerHTML = /* HTML */ ` <p class="eyebrow">KONIEC ROZRÓBY</p>
-        <h1 id="results-title" tabindex="-1" autofocus>Tak się wygrywa.</h1>
-        <div id="results-content"></div>
-        <p class="rematch-help" id="results-return" role="status" aria-live="polite"></p>
-        <p id="results-feedback" role="alert" hidden></p>
-        <div class="result-actions">
-          <button class="button primary" id="rematch">Rewanż ↗</button>
-          <a class="button subtle" href="/">Menu główne</a>
-        </div>`;
-      disposeResultsText?.();
-      disposeResultsText = bindTranslations(results);
-      $('#results-content').append(resultsPodium(state.results));
-      // A finished match resets readiness. Let everyone ready up in the lobby.
-      $('#rematch').hidden = spectator;
-      $('#rematch').onclick = () => void returnToLobby();
-    }
-    const countdown = t('Powrót do lobby za {seconds} s', { seconds: Math.ceil(state.seconds) });
-    const countdownText = $('#results-return');
-    if (countdownText.textContent !== countdown) countdownText.textContent = countdown;
+    renderResults(state);
     if (!resultDialog.open) resultDialog.showModal();
   }
   sound.update(state, keyboardId);
+}
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = '') {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
+function numberBadge(car: Pick<CarState, 'slot' | 'color'>) {
+  const badge = element('span', 'player-number', String(car.slot + 1));
+  badge.style.background = car.color;
+  return badge;
+}
+function lobbyHelp(state: Snapshot) {
+  if (state.canStart)
+    return state.cars.some((car) => !car.bot)
+      ? t('Komplet. Wyścig rusza za 5 sekund.')
+      : t('Zeskanuj kod telefonem, żeby dołączyć do botów.');
+  if (spectator) return t('Oglądasz. Wyścig ruszy, gdy wszyscy gracze będą gotowi.');
+  if (!state.cars.length)
+    return t('Zeskanuj kod telefonem albo dodaj bota, żeby mieć z kim jechać.');
+  if (state.cars.length === 1) return t('Potrzebny jest jeszcze jeden gracz. Bot też się liczy.');
+  const names = waitingFor(state.cars);
+  return names.length > 3
+    ? t('Niegotowi: {count}. Potwierdźcie na telefonach.', { count: names.length })
+    : t('Czekamy na: {names}.', { names: listNames(names) });
+}
+function renderSeats(state: Snapshot) {
+  const list = $('#lobby-players');
+  const signature = [getLanguage(), state.adminId]
+    .concat(state.cars.map((c) => [c.id, c.slot, c.name, playerReadiness(c)].join(':')))
+    .join('|');
+  if (list.dataset.signature === signature) return;
+  list.dataset.signature = signature;
+  list.replaceChildren(
+    ...Array.from({ length: 8 }, (_, slot) => {
+      const car = state.cars.find((c) => c.slot === slot);
+      if (!car)
+        return element('li', 'seat empty', t('Miejsce {number} jest wolne', { number: slot + 1 }));
+      const readiness = playerReadiness(car);
+      const row = element('li', 'seat');
+      row.dataset.readiness = readiness;
+      const name = element('b', 'seat-name' + (car.name.length > 12 ? ' long' : ''), car.name);
+      name.title = car.name;
+      row.append(numberBadge(car), name);
+      if (state.adminId === car.id) row.append(element('span', 'admin-badge', 'ADMIN'));
+      const status = element('span', 'seat-status');
+      if (readiness === 'ready' || readiness === 'bot') status.innerHTML = icon('check');
+      status.append(
+        {
+          bot: 'Bot',
+          ready: t('Gotowe'),
+          waiting: t('Czeka'),
+          disconnected: t('Brak połączenia'),
+        }[readiness],
+      );
+      row.append(status);
+      if (!spectator) {
+        const remove = element('button', 'seat-remove');
+        remove.innerHTML = icon('close');
+        remove.setAttribute('aria-label', t('Usuń gracza {name}', { name: car.name }));
+        remove.onclick = () => void hostCommand('remove', car.id).catch((e) => toast(e.message));
+        row.append(remove);
+      }
+      return row;
+    }),
+  );
+}
+let hudSignature = '',
+  centerSignature = '';
+function renderHud(state: Snapshot, ranked: CarState[]) {
+  // Snapshots arrive 25 times a second; touch the DOM only when something visible changed.
+  const signature = [getLanguage(), state.lap, state.lapLimit, state.round, keyboardId ?? '']
+    .concat(ranked.map((c) => [c.id, c.name, c.score, c.alive, c.weapon, c.finishPlace].join(':')))
+    .join('|');
+  if (signature === hudSignature) return;
+  hudSignature = signature;
+  const lap = element('b', '', String(state.lap));
+  $('#lap-value').replaceChildren(t('Okrążenie'), lap, t('z {total}', { total: state.lapLimit }));
+  $('#round-number').textContent = t('Runda {round}', { round: state.round });
+  $('#keyboard-hint').hidden = !keyboardId;
+  $('#keyboard-hint').textContent = t(
+    'A i D skręcają, spacja używa przedmiotu, strzałka w dół hamuje',
+  );
+  const standings = $('#standings');
+  standings.setAttribute('aria-label', t('Punktacja wyścigu'));
+  standings.replaceChildren(
+    ...ranked.map((car, index) => {
+      const row = element('li', 'standing' + (car.alive ? '' : ' out'));
+      const name = element('b', 'standing-name' + (car.name.length > 12 ? ' long' : ''), car.name);
+      name.title = car.name;
+      const item = element('span', 'standing-item');
+      item.setAttribute('role', 'img');
+      if (car.finishPlace) {
+        item.innerHTML = icon('flag');
+        item.setAttribute('aria-label', t('Na mecie: {place}', { place: car.finishPlace }));
+      } else if (!car.alive) {
+        item.textContent = t('Odpada');
+        item.classList.add('is-text');
+      } else if (car.weapon) {
+        const weapon = weaponText(car.weapon);
+        item.innerHTML = icon(car.weapon);
+        item.classList.add('item-badge');
+        item.style.setProperty('--weapon', weapon.color);
+        item.setAttribute('aria-label', weapon.name);
+      } else item.setAttribute('aria-label', t('Brak przedmiotu'));
+      row.append(
+        element('span', 'rank', String(index + 1)),
+        numberBadge(car),
+        name,
+        element('strong', 'standing-score', String(car.score)),
+        item,
+      );
+      return row;
+    }),
+  );
+}
+function renderCenter(center: HTMLElement, state: Snapshot, ranked: CarState[]) {
+  const seconds = Math.ceil(state.seconds);
+  const signature = center.hidden
+    ? ''
+    : [getLanguage(), state.phase, state.round, state.phase === 'countdown' ? seconds : '']
+        .concat(ranked.map((c) => `${c.id}:${c.score}`))
+        .join('|');
+  if (signature === centerSignature) return;
+  centerSignature = signature;
+  center.className = 'host-center ' + state.phase;
+  center.replaceChildren();
+  if (!signature) return;
+  if (state.phase === 'countdown')
+    center.append(
+      element('b', 'band-number', seconds > 0 ? String(seconds) : 'GO'),
+      element('p', '', t('Kciuki na przyciski')),
+    );
+  if (state.phase === 'paused')
+    center.append(
+      element('h1', '', t('Pauza')),
+      element('p', '', t('Główny ekran stracił połączenie. Wyścig ruszy, gdy wróci.')),
+    );
+  if (state.phase === 'segment') {
+    const best = Math.max(0, ...roundChanges.values());
+    const leaders = ranked.filter((car) => best > 0 && roundChanges.get(car.id) === best);
+    const intro = element('section', 'slant score-intro');
+    intro.append(
+      element('h1', '', t('Koniec rundy {round}', { round: state.round })),
+      element(
+        'p',
+        '',
+        (leaders.length === 1
+          ? t('Najwięcej punktów w tej rundzie: {name}.', { name: leaders[0].name }) + ' '
+          : '') + t('Za chwilę następna runda.'),
+      ),
+    );
+    const board = element('div', 'round-board');
+    const heading = element('div', 'round-heading');
+    heading.append(element('span', '', t('Ta runda')), element('span', '', t('Razem')));
+    const scores = element('ol', 'round-scores');
+    scores.setAttribute('aria-label', t('Punktacja po rundzie'));
+    for (const car of ranked) {
+      const row = element('li', 'round-score');
+      const name = element('span', 'round-name', car.name);
+      const delta = roundChanges.get(car.id);
+      const change = element(
+        'b',
+        'round-delta' + (delta ? (delta > 0 ? ' positive' : ' negative') : ''),
+        delta === undefined ? '' : delta > 0 ? `+${delta}` : String(delta).replace('-', '−'),
+      );
+      if (delta !== undefined)
+        change.setAttribute(
+          'aria-label',
+          t('Zmiana punktów: {delta}', { delta: (delta > 0 ? '+' : '') + delta }),
+        );
+      row.append(numberBadge(car), name, change, element('strong', '', String(car.score)));
+      scores.append(row);
+    }
+    board.append(heading, scores);
+    center.append(intro, board);
+  }
+}
+function renderResults(state: Snapshot) {
+  const results = $('#results');
+  const signature = getLanguage() + state.results.map((r) => r.id + r.score).join();
+  if (results.dataset.signature !== signature) {
+    results.dataset.signature = signature;
+    results.innerHTML = /* HTML */ `<section class="slant results-intro">
+        <h1 id="results-title" tabindex="-1" autofocus></h1>
+        <p id="results-summary"></p>
+        <div class="result-actions">
+          <button class="button cta ink" id="rematch">
+            <span>Zagraj jeszcze raz</span>${icon('arrow')}
+          </button>
+          <a class="button wide" href="/">Wyjdź z gry</a>
+        </div>
+        <p id="results-return" role="status" aria-live="polite"></p>
+        <p class="form-error" id="results-feedback" role="alert" hidden></p>
+      </section>
+      <div id="results-content"></div>`;
+    disposeResultsText?.();
+    disposeResultsText = bindTranslations(results);
+    const [winner, second] = [...state.results].sort((a, b) => a.place - b.place);
+    const title = t('{name} wygrywa', { name: winner?.name ?? t('Gracz') });
+    $('#results-title').textContent = title;
+    $('#results-title').style.setProperty('--fit', String(displaySize(title, 136, 540)));
+    $('#results-summary').textContent = winner
+      ? [
+          t('{points} {rounds}.', {
+            points: count('points', winner.score),
+            rounds: count('inRounds', state.round),
+          }),
+          second &&
+            (winner.score > second.score
+              ? t('{name} ma {points} mniej.', {
+                  name: second.name,
+                  points: count('points', winner.score - second.score),
+                })
+              : t('{name} ma tyle samo punktów.', { name: second.name })),
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : '';
+    $('#results-content').append(resultsPodium(state.results));
+    // A finished match resets readiness. Let everyone ready up in the lobby.
+    $('#rematch').hidden = spectator;
+    $('#rematch').onclick = () => void returnToLobby();
+  }
+  const countdown = t('Powrót do lobby za {seconds} s', { seconds: Math.ceil(state.seconds) });
+  const countdownText = $('#results-return');
+  if (countdownText.textContent !== countdown) countdownText.textContent = countdown;
 }
 async function joinKeyboard(code: string) {
   if (keyboardId) return;
   const session =
     safeSession('turbo:keyboard:' + code) ??
-    (await api<Session>('/api/join', { code, name: t('Ty · klawiatura') }));
+    (await api<Session>('/api/join', { code, name: t('Klawiatura') }));
   localStorage.setItem('turbo:keyboard:' + code, JSON.stringify(session));
   const socket = connectGame(session);
   const input = createInput(socket);
@@ -560,5 +580,5 @@ async function joinKeyboard(code: string) {
       if (current) renderHost(current);
     }
   });
-  toast('Klawiatura dodana. Kliknij gotowość, gdy chcesz grać.');
+  toast('Klawiatura dodana. Kliknij Gotowe, kiedy chcesz jechać.');
 }

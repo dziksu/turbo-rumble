@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EN, languageLocale, parseLanguage, translate } from '../client/i18n/messages.ts';
+import {
+  EN,
+  countText,
+  languageLocale,
+  parseLanguage,
+  translate,
+} from '../client/i18n/messages.ts';
 
 test('first visit and unsupported saved languages use English; Polish is explicit', () => {
   for (const saved of [null, undefined, '', 'de', 'PL', {}, 1])
@@ -18,12 +24,12 @@ test('both languages retain the same dynamic placeholders', () => {
 });
 test('names and codes are inserted literally, including braces and replacement metacharacters', () => {
   const name = 'A {code} $& <b>Łódź</b>';
-  assert.equal(translate('{name} wygrywa!', 'en', { name, code: 'ABC234' }), name + ' wins!');
+  assert.equal(translate('{name} wygrywa', 'en', { name, code: 'ABC234' }), name + ' wins');
   assert.equal(
-    translate('Ustawieniami zarządza {name}.', 'pl', { name }),
-    'Ustawieniami zarządza ' + name + '.',
+    translate('Trasę i zasady wybiera {name}.', 'pl', { name }),
+    'Trasę i zasady wybiera ' + name + '.',
   );
-  assert.equal(translate('RUNDA {round}', 'en', { round: 0 }), 'ROUND 0');
+  assert.equal(translate('Runda {round}', 'en', { round: 0 }), 'Round 0');
 });
 test('known server errors translate; unknown text is preserved without interpreting it', () => {
   assert.equal(translate('Wszystkie 8 miejsc jest zajętych.', 'en'), 'All 8 seats are taken.');
@@ -35,24 +41,44 @@ test('activity uses the shared English default, Polish choice and matching date 
   const language = parseLanguage(null);
   assert.equal(languageLocale(language), 'en-GB');
   assert.equal(languageLocale(parseLanguage('pl')), 'pl-PL');
-  assert.equal(translate('Aktywność graczy', language), 'Player activity');
+  assert.equal(translate('Kto teraz gra', language), 'Who’s playing');
   assert.equal(translate('Zakres statystyk', language), 'Statistics period');
   assert.equal(translate('Ostatnie 7 dni', language), 'Last 7 days');
   for (const source of [
     'Ładowanie danych…',
     'Brak aktywności w wybranym okresie.',
-    'Historia maksymalnej liczby graczy online i w rozgrywce',
+    'Najbardziej ruchliwe godziny, czas warszawski',
     'Nie udało się odświeżyć danych. Widoczne dane mogą być nieaktualne. Ponowna próba za 15 s.',
   ]) {
     assert.notEqual(translate(source, language), source);
     assert.equal(translate(source, 'pl'), source);
   }
   assert.equal(
-    translate('{date} · online: {online} · w rozgrywce: {playing}', language, {
+    translate('{date}, online: {online}, w wyścigu: {playing}', language, {
       date: '22 Oct',
       online: 8,
       playing: 6,
     }),
-    '22 Oct · online: 8 · playing: 6',
+    '22 Oct, online: 8, racing: 6',
   );
+});
+
+test('counts follow English and Polish plural rules', () => {
+  const both = (kind: Parameters<typeof countText>[0], value: number) => [
+    countText(kind, value, 'en'),
+    countText(kind, value, 'pl'),
+  ];
+  assert.deepEqual(both('points', 1), ['1 point', '1 punkt']);
+  assert.deepEqual(both('points', 3), ['3 points', '3 punkty']);
+  assert.deepEqual(both('points', 12), ['12 points', '12 punktów']);
+  assert.deepEqual(both('points', 22), ['22 points', '22 punkty']);
+  assert.deepEqual(both('laps', 5), ['5 laps', '5 okrążeń']);
+  assert.deepEqual(both('inRounds', 1), ['in 1 round', 'w 1 rundzie']);
+  assert.deepEqual(both('inRounds', 4), ['in 4 rounds', 'w 4 rundach']);
+});
+test('no interface text uses a dash as punctuation', () => {
+  for (const [source, english] of Object.entries(EN)) {
+    assert.doesNotMatch(source, /[–—]/, source);
+    assert.doesNotMatch(english, /[–—]/, english);
+  }
 });

@@ -3,11 +3,13 @@ import {
   parseLanguage,
   languageLocale,
   translate,
+  countText,
+  type CountKind,
   type Language,
   type Message,
   type Values,
 } from './i18n/messages.ts';
-import type { Snapshot, Weapon } from '../shared/types.ts';
+import type { Weapon } from '../shared/types.ts';
 import { WEAPONS } from '../shared/types.ts';
 import { pageMetadata } from '../shared/site-metadata.ts';
 
@@ -22,6 +24,10 @@ const listeners = new Set<() => void>();
 export const getLanguage = () => language;
 export const getLocale = () => languageLocale(language);
 export const t = (message: Message, values?: Values) => translate(message, language, values);
+/** A number with its correctly inflected noun, for example "3 laps" or "3 okrążenia". */
+export const count = (kind: CountKind, value: number) => countText(kind, value, language);
+export const listNames = (names: readonly string[]) =>
+  new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(names);
 export const translateMessage = (message: string) => translate(message, language);
 export function onLanguageChange(listener: () => void) {
   listeners.add(listener);
@@ -95,14 +101,14 @@ export function bindTranslations(root: HTMLElement) {
 let disposePage: (() => void) | undefined;
 export function mountLanguageSwitch(root: HTMLElement) {
   disposePage?.();
-  const bar = root.querySelector('.topbar, .pad-header, [data-language-switch]');
+  const bar = root.querySelector('.topbar, [data-language-switch]');
   if (!bar) return;
   const picker = document.createElement('div');
   picker.className = 'language-switch';
   const select = document.createElement('select');
-  select.className = 'language-select';
+  select.className = 'button language-select';
   select.innerHTML =
-    '<option value="en" lang="en">🇬🇧 English</option><option value="pl" lang="pl">🇵🇱 Polski</option>';
+    '<option value="en" lang="en">English</option><option value="pl" lang="pl">Polski</option>';
   picker.append(select);
   bar.append(picker);
   select.onchange = () => setLanguage(parseLanguage(select.value));
@@ -127,9 +133,4 @@ export function weaponText(weapon: Weapon) {
     name: translateMessage(definition.name),
     help: translateMessage(definition.help),
   };
-}
-export function raceMessage(state: Snapshot) {
-  if (state.phase === 'finished')
-    return t('{name} wygrywa!', { name: state.results[0]?.name ?? t('Gracz') });
-  return translateMessage(state.message);
 }

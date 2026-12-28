@@ -1,4 +1,4 @@
-import { app } from '../core/dom.ts';
+import { app, header } from '../core/dom.ts';
 import { getLocale, mountLanguageSwitch, onLanguageChange, t } from '../i18n.ts';
 import {
   ACTIVITY_RANGES,
@@ -6,7 +6,6 @@ import {
   type ActivityHistory,
   type ActivityRange,
 } from '../../shared/activity.ts';
-import '../stats.css';
 
 function timeFormatters() {
   const options: Intl.DateTimeFormatOptions = {
@@ -32,11 +31,17 @@ const hourTime = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23',
 });
 
+const clockTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Warsaw',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 function timeline(data: ActivityHistory) {
-  const left = 48,
-    right = 970,
-    top = 24,
-    bottom = 242;
+  const left = 60,
+    right = 1060,
+    top = 30,
+    bottom = 300;
   const start =
     Math.floor((data.generatedAt - ACTIVITY_RANGES[data.range] * 3_600_000) / data.bucketMs) *
     data.bucketMs;
@@ -46,9 +51,9 @@ function timeline(data: ActivityHistory) {
   let svg = '';
   for (let i = 0; i <= 4; i++) {
     const value = (maximum * i) / 4;
-    svg += `<line class="stats-gridline" x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}"/><text x="${left - 12}" y="${y(value) + 4}" text-anchor="end">${value}</text>`;
+    svg += `<line class="stats-gridline" x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}"/><text x="${left - 12}" y="${y(value) + 8}" text-anchor="end">${value}</text>`;
     const at = start + ((data.generatedAt - start) * i) / 4;
-    svg += `<text x="${x(at)}" y="278" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}">${axisTime.format(at)}</text>`;
+    svg += `<text x="${x(at)}" y="338" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}">${(data.range === '24h' ? clockTime : axisTime).format(at)}</text>`;
   }
   for (const [key, className] of [
     ['players', 'stats-online-line'],
@@ -65,9 +70,9 @@ function timeline(data: ActivityHistory) {
   }
   // Individual buckets remain inspectable, including a lone first observation.
   for (const point of data.points) {
-    svg += `<circle class="stats-point" cx="${x(point.at)}" cy="${y(point.players)}" r="3"><title>${t('{date} · online: {online} · w rozgrywce: {playing}', { date: axisTime.format(point.at), online: point.players, playing: point.playingPlayers })}</title></circle>`;
+    svg += `<circle class="stats-point" cx="${x(point.at)}" cy="${y(point.players)}" r="3"><title>${t('{date}, online: {online}, w wyścigu: {playing}', { date: axisTime.format(point.at), online: point.players, playing: point.playingPlayers })}</title></circle>`;
   }
-  return `<svg viewBox="0 0 1000 300" role="img" aria-label="${t('Historia maksymalnej liczby graczy online i w rozgrywce')}"><title>${t('Liczba graczy w czasie. Luki oznaczają brak zapisanych pomiarów.')}</title>${svg}</svg>`;
+  return `<svg viewBox="0 0 1080 350" role="img" aria-label="${t('Historia maksymalnej liczby graczy online i w rozgrywce')}"><title>${t('Liczba graczy w czasie. Luki oznaczają brak zapisanych pomiarów.')}</title>${svg}</svg>`;
 }
 
 function hourly(data: ActivityHistory) {
@@ -78,35 +83,92 @@ function hourly(data: ActivityHistory) {
     bucket.observed = true;
   }
   const max = Math.max(1, ...hours.map((h) => h.players));
-  return `<svg viewBox="0 0 1000 226" role="img" aria-label="${t('Szczyt graczy online według godziny w Warszawie')}"><title>${t('Maksimum graczy online dla każdej godziny w wybranym okresie')}</title>${hours
+  return `<svg viewBox="0 0 1080 200" role="img" aria-label="${t('Szczyt graczy online według godziny w Warszawie')}"><title>${t('Maksimum graczy online dla każdej godziny w wybranym okresie')}</title>${hours
     .map((hour, i) => {
-      const x = 30 + i * 40;
-      const height = (hour.players / max) * 148;
-      return `<rect class="${hour.observed ? 'stats-hour-bar' : 'stats-hour-missing'}" x="${x}" y="${174 - Math.max(2, height)}" width="26" height="${Math.max(2, height)}" rx="4"><title>${i}:00–${i}:59 · ${hour.observed ? t('{count} graczy online', { count: hour.players }) : t('brak pomiarów')}</title></rect><text x="${x + 13}" y="${162 - height}" text-anchor="middle">${hour.observed ? hour.players : '—'}</text><text x="${x + 13}" y="205" text-anchor="middle">${String(i).padStart(2, '0')}</text>`;
+      const x = 12 + i * 44.5;
+      const height = (hour.players / max) * 126;
+      const bar = Math.max(3, height);
+      const name = !hour.observed
+        ? 'stats-hour-missing'
+        : hour.players === max
+          ? 'stats-hour-peak'
+          : 'stats-hour-bar';
+      const label = hour.observed
+        ? t('Online: {count}', { count: hour.players })
+        : t('brak pomiarów');
+      return (
+        `<rect class="${name}" x="${x}" y="${165 - bar}" width="32" height="${bar}" rx="5"><title>${i}:00, ${label}</title></rect>` +
+        (hour.observed && hour.players === max
+          ? `<text x="${x + 16}" y="${157 - bar}" text-anchor="middle">${hour.players}</text>`
+          : '') +
+        (i % 2
+          ? ''
+          : `<text x="${x + 16}" y="194" text-anchor="middle">${String(i).padStart(2, '0')}</text>`)
+      );
     })
     .join('')}</svg>`;
 }
 
 export function statsPage() {
-  document.body.className = 'stats-page';
-  app.innerHTML = `<main class="activity-dashboard">
-    <header class="activity-header"><div><p class="stats-eyebrow">TURBO RUMBLE / DANE ZBIORCZE</p><h1>Aktywność graczy</h1></div>
-      <div class="stats-controls"><label class="stats-range">Zakres<select data-activity-range aria-label="Zakres statystyk"><option value="24h">Ostatnie 24 godziny</option><option value="7d">Ostatnie 7 dni</option><option value="30d">Ostatnie 30 dni</option></select></label><div data-language-switch></div></div>
-    </header>
-    <p class="activity-status" role="status" aria-live="polite">Ładowanie danych…</p>
-    <div class="stats-content" hidden>
-      <section class="activity-cards" aria-label="Podsumowanie">
-        <article><h2>Gracze online teraz</h2><strong data-value="online">—</strong><p>Połączone kontrolery ludzi</p></article>
-        <article><h2>W rozgrywce teraz</h2><strong data-value="playing">—</strong><p>Odliczanie, wyścig lub runda</p></article>
-        <article><h2>Szczyt w wybranym okresie</h2><strong data-value="period-peak">—</strong><p data-value="period-time">—</p></article>
-        <article><h2>Rekord od początku pomiarów</h2><strong data-value="peak">—</strong><p data-value="peak-time">—</p></article>
-      </section>
-      <section class="activity-chart"><div class="stats-chart-heading"><div><h2>Gracze w czasie</h2><p data-value="resolution"></p></div><div class="stats-legend"><span>Online</span><span>W rozgrywce</span></div></div><div data-chart="timeline"></div><p class="stats-note">Wartości to maksima w przedziałach czasu. Luki oznaczają brak pomiarów.</p></section>
-      <section class="activity-chart"><div class="stats-chart-heading"><div><h2>O której jest największy ruch?</h2><p>Szczyt online według godziny · Europe/Warsaw</p></div></div><div data-chart="hourly"></div></section>
-      <section class="activity-chart"><h2>Największe szczyty w okresie</h2><div class="stats-table-wrap"><table><thead><tr><th scope="col">Czas szczytu</th><th scope="col">Online</th><th scope="col">W rozgrywce*</th><th scope="col">Aktywne pokoje*</th></tr></thead><tbody></tbody></table></div><p class="stats-note">* Maksima w tym samym przedziale; nie muszą wystąpić w tej samej sekundzie.</p></section>
-      <p class="stats-footnote" data-value="coverage"></p>
-    </div>
-  </main>`;
+  document.body.className = 'tv stats-page';
+  app.innerHTML = /* HTML */ `${header(
+      `<h1>Kto teraz gra</h1><select class="button" data-activity-range aria-label="Zakres statystyk"><option value="24h">Ostatnie 24 godziny</option><option value="7d">Ostatnie 7 dni</option><option value="30d">Ostatnie 30 dni</option></select>`,
+    )}
+    <main class="activity-dashboard">
+      <p class="activity-status" role="status" aria-live="polite">Ładowanie danych…</p>
+      <div class="stats-content" hidden>
+        <section class="activity-cards" aria-label="Podsumowanie">
+          <article>
+            <h2>Teraz online</h2>
+            <strong data-value="online"></strong>
+            <p>Osoby z połączonym telefonem</p>
+          </article>
+          <article>
+            <h2>Teraz w wyścigu</h2>
+            <strong data-value="playing"></strong>
+            <p>Odliczanie, wyścig lub runda</p>
+          </article>
+          <article>
+            <h2>Najwięcej w tym okresie</h2>
+            <strong data-value="period-peak"></strong>
+            <p data-value="period-time"></p>
+          </article>
+          <article>
+            <h2>Najwięcej w historii</h2>
+            <strong data-value="peak"></strong>
+            <p data-value="peak-time"></p>
+          </article>
+        </section>
+        <section class="activity-timeline">
+          <div class="stats-chart-heading">
+            <h2>Gracze w czasie</h2>
+            <div class="stats-legend"><span>Online</span><span>W wyścigu</span></div>
+          </div>
+          <div data-chart="timeline"></div>
+          <h2>Najbardziej ruchliwe godziny, czas warszawski</h2>
+          <div data-chart="hourly"></div>
+        </section>
+        <section class="activity-peaks">
+          <h2>Najbardziej ruchliwe chwile</h2>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Czas</th>
+                <th scope="col">Online</th>
+                <th scope="col">W wyścigu</th>
+                <th scope="col">Pokoje</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <p>
+            To najwyższe liczby z każdego przedziału czasu, więc nie muszą pochodzić z tej samej
+            sekundy. Przerwa na wykresie oznacza brak pomiarów.
+          </p>
+          <p data-value="coverage"></p>
+        </section>
+      </div>
+    </main>`;
   const stopLanguageSwitch = mountLanguageSwitch(app);
   const select = app.querySelector<HTMLSelectElement>('[data-activity-range]')!;
   const status = app.querySelector<HTMLElement>('.activity-status')!;
@@ -128,21 +190,13 @@ export function statsPage() {
     );
     set('online', data.current.players);
     set('playing', data.current.playingPlayers);
-    set('period-peak', peak?.players ?? '—');
+    set('period-peak', peak?.players ?? '0');
     set(
       'period-time',
       peak && peak.players > 0 ? dateTime.format(peak.peakAt) : t('Brak aktywności w okresie'),
     );
     set('peak', data.peak.players);
     set('peak-time', data.peak.at === null ? t('Brak aktywności') : dateTime.format(data.peak.at));
-    set(
-      'resolution',
-      t(
-        data.bucketMs === 60_000
-          ? 'Maksimum w każdej minucie · czas warszawski'
-          : 'Maksimum w każdej godzinie · czas warszawski',
-      ),
-    );
     app.querySelector('[data-chart="timeline"]')!.innerHTML = timeline(data);
     app.querySelector('[data-chart="hourly"]')!.innerHTML = hourly(data);
     const peaks = [...data.points]
@@ -153,14 +207,14 @@ export function statsPage() {
       ? peaks
           .map(
             (point) =>
-              `<tr><td>${dateTime.format(point.peakAt)}</td><td>${point.players}</td><td>${point.playingPlayers}</td><td>${point.activeRooms}</td></tr>`,
+              `<tr><th scope="row">${axisTime.format(point.peakAt)}</th><td>${point.players}</td><td>${point.playingPlayers}</td><td>${point.activeRooms}</td></tr>`,
           )
           .join('')
       : `<tr><td colspan="4">${t('Brak aktywności w wybranym okresie.')}</td></tr>`;
     set(
       'coverage',
       t(
-        'Pomiary od {date}. Historia: do 90 dni, rekord zachowywany bezterminowo. Bez botów i ekranów hosta w liczbie graczy. Zapisywane są wyłącznie liczby i czas.',
+        'Liczymy od {date}, bez botów i ekranów telewizorów. Zapisujemy tylko liczby i czas, na 90 dni. Rekord zostaje na stałe.',
         { date: dateTime.format(data.startedAt) },
       ),
     );
@@ -176,7 +230,7 @@ export function statsPage() {
           )
         : statusState === 'loading' || !history
           ? t('Ładowanie danych…')
-          : t('Aktualizacja: {date} · odświeżanie co 15 s', {
+          : t('Stan na {date}, odświeżany co 15 s', {
               date: dateTime.format(history.generatedAt),
             });
   }

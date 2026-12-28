@@ -22,9 +22,9 @@ export function mountServerStats(root: HTMLElement) {
         : stats.rooms >= stats.maxRooms
           ? 'full'
           : 'online';
-    panel.querySelector('[data-stat-label="players"]')!.textContent = t('Graczy online');
+    panel.querySelector('[data-stat-label="players"]')!.textContent = t('Gracze online');
     panel.querySelector('[data-stat-label="activeRooms"]')!.textContent = t('Aktywne pokoje');
-    panel.querySelector('[data-stat-label="rooms"]')!.textContent = t('Pokoje / limit');
+    panel.querySelector('[data-stat-label="rooms"]')!.textContent = t('Otwarte pokoje');
     panel.querySelector<HTMLElement>('[data-stat-label="players"]')!.parentElement!.title = t(
       'Połączeni gracze, bez botów i ekranów hosta.',
     );
@@ -39,8 +39,8 @@ export function mountServerStats(root: HTMLElement) {
       ? String(stats.activeRooms)
       : '—';
     panel.querySelector('[data-stat="rooms"]')!.textContent = stats
-      ? `${stats.rooms} / ${stats.maxRooms}`
-      : '— / —';
+      ? t('{rooms} z {limit}', { rooms: stats.rooms, limit: stats.maxRooms })
+      : '—';
     counts.hidden = failed;
     error.hidden = !failed;
     error.textContent = t('Statystyki chwilowo niedostępne');
