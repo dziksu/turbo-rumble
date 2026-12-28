@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.6.1](https://github.com/dziksu/turbo-rumble/compare/v1.6.0...v1.6.1) (2026-12-28)
+
+### Build
+
+- **deps:** upgrade to Node 26, Rapier 0.21, Three.js 0.188 and Vite 8 ([0b90f42](https://github.com/dziksu/turbo-rumble/commit/0b90f42f0cfc881bc29a418615b06c6db5fa7c41))
+
 ## [1.6.0](https://github.com/dziksu/turbo-rumble/compare/v1.5.0...v1.6.0) (2026-10-25)
 
 ### Features
