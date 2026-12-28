@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.8.0](https://github.com/dziksu/turbo-rumble/compare/v1.7.0...v1.8.0) (2026-12-28)
+
+### Features
+
+- **maps:** add winding circuits, a flowing lava volcano and live track events ([5579087](https://github.com/dziksu/turbo-rumble/commit/5579087b00dea85bd235747537ed4f5ca40d06f6))
+
 ## [1.7.0](https://github.com/dziksu/turbo-rumble/compare/v1.6.1...v1.7.0) (2026-12-28)
 
 ### Features
