@@ -39,7 +39,7 @@ export function roomSettings(
     ${Object.entries(MAPS)
       .map(
         ([id, map]) =>
-          `<button type="button" class="map-option" data-map="${id}" aria-pressed="false"><img src="/assets/maps/${id}.png" alt="" width="800" height="450" decoding="async" /><span><b>${map.name}</b><small>${map.subtitle}</small></span></button>`,
+          `<button type="button" class="map-option" data-map="${id}" aria-pressed="false"><img src="/assets/maps/${id}.webp" alt="" width="1280" height="720" decoding="async" /><span><b>${map.name}</b><small>${map.subtitle}</small></span></button>`,
       )
       .join('')}</div>`;
   const rules = `<div class="setup-rules">

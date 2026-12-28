@@ -1,4 +1,5 @@
-import { inForestRiver } from './forest-river.ts';
+import { VOLCANO_FOOT, VOLCANO_HEIGHT, inChannels, leveeGeometry } from './lava-channels.ts';
+import { BIOME_GROUND_Y } from './biome-layout.ts';
 import { CORRAL_FENCE_HEIGHT } from './desert-layout.ts';
 import { movingHazardPose } from './biome-layout.ts';
 import * as weapons from './weapons.ts';
@@ -40,6 +41,7 @@ import { DEFAULT_SETTINGS, type RaceSettings } from './maps.ts';
 import { DRIVING, drivingControl } from './driving.ts';
 import { VehiclePhysics } from './vehicle.ts';
 import { CATCH_UP, updateCatchUp } from './catch-up.ts';
+import { TrackDynamics } from './track-dynamics.ts';
 const WEAPON_LIST: Weapon[] = ['boost', 'rocket', 'mine', 'frost', 'pulse'];
 const PICKUP_SHAPE = new RAPIER.Ball(PICKUP_RADIUS);
 const IDENTITY_ROTATION = { x: 0, y: 0, z: 0, w: 1 };
@@ -76,6 +78,7 @@ export class Race {
   pendingDeaths = new Map<string, string>();
   previousPhase: Phase = 'racing';
   lastCollision = new Map<string, number>();
+  readonly dynamics: TrackDynamics;
   constructor(
     seed = 12345,
     public settings: RaceSettings = { ...DEFAULT_SETTINGS },
@@ -108,6 +111,23 @@ export class Race {
           .setFriction(0)
           .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min),
       );
+    if (this.track.biome?.lava.length) {
+      const levees = leveeGeometry(this.track.biome.lava, BIOME_GROUND_Y);
+      this.world.createCollider(
+        RAPIER.ColliderDesc.trimesh(
+          levees.vertices,
+          levees.indices,
+          RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES,
+        ).setFriction(0.3),
+      );
+      // The slopes are too steep to drive on, so the mountain stops cars at its foot.
+      const { x, z } = this.track.OVERVIEW_CENTER;
+      this.world.createCollider(
+        RAPIER.ColliderDesc.cylinder(VOLCANO_HEIGHT / 2, VOLCANO_FOOT - 4)
+          .setTranslation(x, VOLCANO_HEIGHT / 2 - 1, z)
+          .setFriction(0.3),
+      );
+    }
     if (this.track.desert) {
       for (const object of this.track.desert.objects.filter((object) => object.solid))
         this.world.createCollider(
@@ -264,6 +284,7 @@ export class Race {
         );
       }
     }
+    this.dynamics = new TrackDynamics(this);
   }
   get maximumRaceTicks() {
     return Math.ceil(
@@ -382,8 +403,8 @@ export class Race {
     color?: string,
     weapon?: Weapon,
     strength?: number,
-  ) {
-    this.events.push({
+  ): GameEvent {
+    const event: GameEvent = {
       id: this.nextEvent++,
       tick: this.tick,
       type,
@@ -392,8 +413,18 @@ export class Race {
       color,
       weapon,
       strength,
-    });
-    if (this.events.length > 80) this.events.shift();
+    };
+    this.events.push(event);
+    if (this.events.length > 120) this.events.shift();
+    return event;
+  }
+  /** Pickups and supply crates share one draw. A loaded car keeps what it has. */
+  grantWeapon(car: Car, position: Vec) {
+    if (car.weapon || this.pendingDeaths.has(car.id) || this.finishOrder.includes(car.id))
+      return false;
+    car.weapon = WEAPON_LIST[Math.floor(this.random() * WEAPON_LIST.length)];
+    this.emit('pickup', position, undefined, COLORS[car.slot], car.weapon);
+    return true;
   }
   start() {
     if (this.cars.size < 2)
@@ -415,6 +446,7 @@ export class Race {
       c.progress = 0;
       this.place(c, 0);
     }
+    this.dynamics.clearGrid();
     this.phase = 'countdown';
     this.phaseUntil = this.tick + COUNTDOWN_TICKS;
     this.message = 'Silniki gotowe';
@@ -486,6 +518,7 @@ export class Race {
   }
   resetObstacles() {
     this.hazardTick = 0;
+    this.dynamics.reset();
     for (const hazard of this.track.biome?.hazards ?? []) {
       const body = this.movingHazards.get(hazard.id)!;
       const pose = movingHazardPose(hazard, 0);
@@ -613,7 +646,9 @@ export class Race {
     this.settleBodies();
     if (this.phase === 'lobby') return;
     if (this.phase === 'finished') {
+      this.dynamics.beforeStep();
       this.world.step();
+      this.dynamics.afterStep(false);
       this.settleBodies();
       return;
     }
@@ -627,7 +662,9 @@ export class Race {
       return;
     }
     if (this.phase === 'segment') {
+      this.dynamics.beforeStep();
       this.world.step();
+      this.dynamics.afterStep(false);
       this.settleBodies();
       if (this.tick >= this.phaseUntil) {
         this.clearShots();
@@ -636,6 +673,7 @@ export class Race {
         for (const c of this.cars.values()) {
           this.place(c, s);
         }
+        this.dynamics.clearGrid();
         this.cameraProgress = s - 5;
         this.deaths = [];
         this.round++;
@@ -692,7 +730,10 @@ export class Race {
         const target = this.track.trackAt(c.progress + Math.max(6, Math.abs(speedForward) * 0.4));
         const destination = target.p
           .clone()
-          .addScaledVector(target.n, this.track.botLane(c.progress, c.slot));
+          .addScaledVector(
+            target.n,
+            this.dynamics.botLane(c.progress, this.track.botLane(c.progress, c.slot)),
+          );
         const wantedYaw = Math.atan2(destination.x - pos.x, destination.z - pos.z);
         turn = clamp(Math.atan2(Math.sin(wantedYaw - yaw), Math.cos(wantedYaw - yaw)) * 2.5, -1, 1);
       }
@@ -728,6 +769,7 @@ export class Race {
       c.grounded = c.vehicle.contacts > 0;
       c.catchUp = updateCatchUp(c.catchUp, leaderProgress - c.progress, eligible && c.grounded, DT);
     }
+    this.dynamics.beforeStep(leaderProgress);
     const beforeStep = new Map(
       [...this.cars.values()].filter((c) => c.alive).map((c) => [c.id, c.body.linvel()]),
     );
@@ -759,7 +801,7 @@ export class Race {
           });
         if (
           p.y < -0.9 &&
-          ((this.track.biome?.river && inForestRiver(this.track.biome.river, p)) ||
+          ((this.track.biome && inChannels(this.track.biome.channels, p)) ||
             (this.track.isGap(pr.s) && Math.abs(pr.lateral) < this.track.ROAD_WIDTH + 2))
         ) {
           if (this.settings.mapId === 'volcano') {
@@ -788,13 +830,13 @@ export class Race {
               v3(p).distanceToSquared(pickup.position) < 9 &&
               c.body.collider(0).intersectsShape(PICKUP_SHAPE, pickup.position, IDENTITY_ROTATION)
             ) {
-              c.weapon = WEAPON_LIST[Math.floor(this.random() * WEAPON_LIST.length)];
               this.pickupUntil[pickup.id] = this.tick + PICKUP_RESPAWN_TICKS;
-              this.emit('pickup', pickup.position, undefined, COLORS[c.slot], c.weapon);
+              this.grantWeapon(c, pickup.position);
               break;
             }
       }
     this.updateShots();
+    this.dynamics.afterStep(true);
     weapons.updateNitroExhaust(this);
     if (this.pendingDeaths.size) {
       const group: string[] = [];
@@ -978,6 +1020,7 @@ export class Race {
       cameraProgress: this.cameraProgress,
       cars,
       obstacles,
+      ...this.dynamics.snapshot(),
       projectiles: this.shots.map(({ born, expires, velocity, travelled, body, ...shot }) => shot),
       pickups: this.track.PICKUP_SPAWNS.map((p) => ({
         id: p.id,

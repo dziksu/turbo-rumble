@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Track } from '../shared/track.ts';
 import { BIOME_GROUND_Y, VOLCANO_ISLAND_RADIUS } from '../shared/biome-layout.ts';
+import { VOLCANO_FOOT, inChannels, leveeWidth } from '../shared/lava-channels.ts';
 
 export interface IslandPose {
   position: Vector3;
@@ -8,7 +9,7 @@ export interface IslandPose {
   scale: number;
   variant: number;
 }
-export const CRATER_RADIUS = 70;
+export const CRATER_RADIUS = VOLCANO_FOOT + 4;
 const fract = (n: number) => n - Math.floor(n);
 const noise = (i: number, salt: number) => fract(Math.sin(i * 127.1 + salt * 311.7) * 43758.5453);
 
@@ -35,16 +36,9 @@ export function createVolcanoLayout(track: Track) {
         d >= -r && d < a.length + r && Math.abs(dx * a.across.x + dz * a.across.z) < a.halfWidth + r
       );
     });
-  const inLava = (p: Vector3, r = 0) =>
-    track.GAPS.some((g) => {
-      const at = track.trackAt(g.s),
-        dx = p.x - at.p.x,
-        dz = p.z - at.p.z;
-      return (
-        Math.abs(dx * at.t.x + dz * at.t.z) < g.length / 2 + 1 + r &&
-        Math.abs(dx * at.n.x + dz * at.n.z) < 90 + r
-      );
-    });
+  const channels = track.biome!.lava;
+  /** Six extra metres cover the levees beside the raised reach. */
+  const inLava = (p: Vector3, r = 0) => inChannels(channels, p, r + 6);
   const clearance = (p: Vector3) => {
     const pr = track.projectOnTrack(p);
     return pr.distance - track.trackAt(pr.s).width;
@@ -67,7 +61,7 @@ export function createVolcanoLayout(track: Track) {
     furniture: IslandPose[] = [];
   for (let i = 0; i < 3000; i++) {
     const p = new Vector3((noise(i, 1) * 2 - 1) * 235, BIOME_GROUND_Y, (noise(i, 2) * 2 - 1) * 235);
-    if (!safe(p, 4.5) || noise(i, 3) > 0.76 || trees.some((t) => t.position.distanceTo(p) < 6.9))
+    if (!safe(p, 4.5) || noise(i, 3) > 0.95 || trees.some((t) => t.position.distanceTo(p) < 6.1))
       continue;
     trees.push({
       position: p,
@@ -89,32 +83,36 @@ export function createVolcanoLayout(track: Track) {
         variant: i % 4,
       });
   }
-  // Rocks trace the physical lava channels; all three jump lanes remain completely clear.
-  for (const gap of track.GAPS) {
-    const at = track.trackAt(gap.s);
-    for (const side of [-1, 1])
-      for (let d = -82; d < 88; d += 8) {
-        const p = at.p
+  // Cooled blocks line the outside of both levees; jump lanes and the road stay clear.
+  for (const [index, channel] of channels.entries())
+    for (const [i, section] of channel.sections.entries())
+      for (const side of [-1, 1]) {
+        if ((i + index) % 2) continue;
+        const scale = 0.9 + noise(i, side + index) * 1.1;
+        const p = section.p
           .clone()
-          .addScaledVector(at.n, d)
-          .addScaledVector(at.t, side * (gap.length / 2 + 4.5))
+          .addScaledVector(
+            section.n,
+            side * (section.halfWidth + leveeWidth(section, BIOME_GROUND_Y) + scale * 1.5 + 0.4),
+          )
           .setY(BIOME_GROUND_Y);
         if (
-          clearance(p) < 10 ||
+          clearance(p) < 9 ||
           p.distanceTo(center) < CRATER_RADIUS + 3 ||
           byProp(p, 3) ||
           inAccess(p, 3) ||
           Math.hypot(p.x, p.z) > 230
         )
           continue;
-        rocks.push({ position: p, yaw: d * 0.17, scale: 1.3 + noise(d, side), variant: 0 });
+        rocks.push({ position: p, yaw: i * 1.17, scale, variant: 0 });
       }
-  }
   for (let i = 0; i < 66; i++) {
     const a = i * 2.399,
       r = 245 + noise(i, 21) * 19;
+    const position = new Vector3(Math.sin(a) * r, -2.1, Math.cos(a) * r);
+    if (inLava(position, 4)) continue;
     reef.push({
-      position: new Vector3(Math.sin(a) * r, -2.1, Math.cos(a) * r),
+      position,
       yaw: a,
       scale: 1.6 + noise(i, 22) * 2.3,
       variant: 0,
@@ -128,14 +126,10 @@ export function createVolcanoLayout(track: Track) {
       if (clearance(p) > 6 && !inLava(p, 4))
         furniture.push({ position: p, yaw: prop.yaw, scale: 1, variant: i % 2 });
     }
-  const vents = track.GAPS.flatMap((g) => {
-    const at = track.trackAt(g.s);
-    return [-1, 1].map((side) =>
-      at.p
-        .clone()
-        .addScaledVector(at.n, side * (at.width + 13))
-        .setY(-1.1),
-    );
+  // Steam rises where lava falls towards the road and where it meets the sea.
+  const vents = channels.flatMap(({ sections }) => {
+    const fall = sections.findIndex((section) => section.y < -1.5);
+    return [sections[fall], sections.at(-2)!].map(({ p, y }) => p.clone().setY(y));
   });
   return { trees, rocks, plants, reef, furniture, vents, access, inAccess, inLava, clearance };
 }

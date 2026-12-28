@@ -195,8 +195,8 @@ export function bakeForestStatics(root: T.Group, cellSize = 96) {
 export function forestGround(source: T.BufferGeometry) {
   const positions: number[] = [],
     colors: number[] = [];
-  const dark = new T.Color('#38573e'),
-    light = new T.Color('#516d45'),
+  const dark = new T.Color('#3d6440'),
+    light = new T.Color('#6a8a4c'),
     color = new T.Color();
   const input = source.getAttribute('position'),
     index = source.index;
@@ -233,4 +233,19 @@ export function forestGround(source: T.BufferGeometry) {
   geometry.computeVertexNormals();
   source.dispose();
   return geometry;
+}
+
+/** A loose clump of meadow flowers; every blossom stays above the ground plane. */
+export function forestFlowers(petal: string) {
+  const m = new ForestModel();
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.4,
+      r = 0.25 + (i % 4) * 0.27,
+      x = Math.sin(a) * r,
+      z = Math.cos(a) * r,
+      h = 0.55 + (i % 3) * 0.2;
+    m.beam(new T.Vector3(x, 0.13, z), new T.Vector3(x, h, z), 0.035, '#5c8a45', 3);
+    m.add(new T.OctahedronGeometry(0.17), petal, new T.Vector3(x, h + 0.08, z));
+  }
+  return m.finish();
 }

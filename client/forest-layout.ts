@@ -77,7 +77,7 @@ export function createForestLayout(track: Track) {
     rocks: ForestPose[] = [],
     plants: ForestPose[] = [],
     logs: ForestPose[] = [];
-  const extent = track.OVERVIEW_RADIUS + 58;
+  const extent = Math.min(248, track.OVERVIEW_RADIUS + 58);
   for (let i = 0; i < FOREST_COUNTS.treeCandidates; i++) {
     const x = (noise(i, 1) * 2 - 1) * extent,
       z = (noise(i, 2) * 2 - 1) * extent;
@@ -139,6 +139,28 @@ export function createForestLayout(track: Track) {
       rocks.push({ position: p, yaw: i * 0.43, scale, variant: 2 });
     }
   }
+  // Drifts of one colour read as meadows from the race camera; most follow the road verges.
+  const flowers: ForestPose[] = [];
+  for (let patch = 0; patch < 64; patch++) {
+    const at = track.trackAt(((patch + 0.4) / 64) * track.TRACK_LENGTH),
+      side = patch % 2 ? 1 : -1;
+    const center =
+      patch % 8 === 7
+        ? clearings[(patch >> 3) % clearings.length]
+        : at.p.clone().addScaledVector(at.n, side * (at.width + 7 + noise(patch, 31) * 13));
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.399,
+        r = 0.8 + Math.sqrt(i) * 1.7;
+      const p = new Vector3(center.x + Math.sin(a) * r, BIOME_GROUND_Y, center.z + Math.cos(a) * r);
+      if (!safe(p, 0.7, 2.2)) continue;
+      flowers.push({
+        position: p,
+        yaw: a,
+        scale: 1 + noise(i, patch) * 0.8,
+        variant: (patch >> 1) % 4,
+      });
+    }
+  }
   const deer: ForestPose[] = [],
     foxes: ForestPose[] = [];
   for (const [i, center] of clearings.entries()) {
@@ -160,6 +182,7 @@ export function createForestLayout(track: Track) {
     rocks,
     plants,
     logs,
+    flowers,
     deer,
     foxes,
     clearings,

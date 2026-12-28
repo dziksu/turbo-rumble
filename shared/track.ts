@@ -7,6 +7,8 @@ import {
 } from './desert-layout.ts';
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { MAPS, type MapId } from './maps.ts';
+import { createEventSites } from './track-events.ts';
+import { createBreakables } from './breakables.ts';
 
 function createTrack(id: MapId) {
   const definition = MAPS[id];
@@ -62,7 +64,8 @@ function createTrack(id: MapId) {
   }
   const surfaceHeight = (p: { z: number }) => (id === 'desert' ? desertElevation(p.z) : 0);
   const desert = id === 'desert' ? createDesertLayout(TRACK_LENGTH, trackAt) : null;
-  const biome = id === 'desert' ? null : createBiomeLayout(id, TRACK_LENGTH, trackAt, GAPS);
+  const biome =
+    id === 'desert' ? null : createBiomeLayout(id, TRACK_LENGTH, trackAt, GAPS, OVERVIEW_CENTER);
   const terrainData = desert ? desertTerrainGeometry(desert) : biome!.terrain;
   const terrainGeometry = () => terrainData;
   const hasGuardrail = (s: number) => {
@@ -74,8 +77,8 @@ function createTrack(id: MapId) {
     return (
       !isGap(s, 4) &&
       (id === 'forest'
-        ? (u > 0.43 && u < 0.52) || (u > 0.94 && u < 0.985)
-        : (u > 0.07 && u < 0.12) || (u > 0.52 && u < 0.59))
+        ? (u > 0.215 && u < 0.25) || (u > 0.475 && u < 0.525) || (u > 0.655 && u < 0.69)
+        : (u > 0.135 && u < 0.17) || (u > 0.4 && u < 0.425) || (u > 0.53 && u < 0.575))
     );
   };
   function botLane(s: number, slot: number) {
@@ -279,7 +282,7 @@ function createTrack(id: MapId) {
     };
   }
 
-  return {
+  const track = {
     id,
     desert,
     biome,
@@ -308,6 +311,11 @@ function createTrack(id: MapId) {
     rampGeometry,
     GAPS,
     isGap,
+  };
+  return {
+    ...track,
+    EVENT_SITES: createEventSites(track),
+    BREAKABLES: createBreakables(track),
   };
 }
 export type Track = ReturnType<typeof createTrack>;

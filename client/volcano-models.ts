@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { SceneryModel } from './scenery-geometry.ts';
-import type { Track } from '../shared/track.ts';
+import { VOLCANO_FOOT } from '../shared/lava-channels.ts';
 
 function leaf(
   m: SceneryModel,
@@ -194,7 +194,7 @@ export function tropicalGround(source: T.BufferGeometry) {
     for (const p of [a, b, d]) {
       const r = Math.hypot(p.x, p.z),
         vegetation =
-          Math.max(0, Math.min(1, (r - 65) / 32)) *
+          Math.max(0.9, Math.min(1, (r - VOLCANO_FOOT + 6) / 30)) *
           (0.65 + 0.15 * Math.sin(p.x * 0.041) + 0.12 * Math.cos(p.z * 0.036));
       c.copy(ash)
         .lerp(green, vegetation)
@@ -210,43 +210,4 @@ export function tropicalGround(source: T.BufferGeometry) {
   g.computeVertexNormals();
   source.dispose();
   return g;
-}
-const RADII = [70, 57, 43, 31, 26, 19],
-  HEIGHTS = [-0.18, 8, 23, 42, 49, 43.2],
-  SECTORS = 48;
-export function craterPoint(track: Track, ring: number, sector: number) {
-  const angle = (sector / SECTORS) * Math.PI * 2,
-    variation = ring === 5 ? 0 : Math.sin(angle * 5 + 0.6) * 1.8 + Math.cos(angle * 9) * 0.8;
-  const r = RADII[ring] + variation * (ring < 3 ? 1.7 : 0.7);
-  return new T.Vector3(
-    Math.sin(angle) * r,
-    HEIGHTS[ring] + (ring === 0 || ring === 5 ? 0 : variation),
-    Math.cos(angle) * r,
-  ).add(track.OVERVIEW_CENTER);
-}
-export function craterGeometry(track: Track) {
-  const pos: number[] = [],
-    col: number[] = [],
-    indices: number[] = [],
-    c = new T.Color();
-  for (let ring = 0; ring < RADII.length; ring++)
-    for (let i = 0; i <= SECTORS; i++) {
-      const p = craterPoint(track, ring, i);
-      pos.push(p.x, p.y, p.z);
-      c.set(ring > 2 ? (i % 3 ? '#514a44' : '#6e5e4a') : i % 3 ? '#333f44' : '#4a5352');
-      col.push(c.r, c.g, c.b);
-      if (ring && i) {
-        const a = (ring - 1) * (SECTORS + 1) + i - 1,
-          b = ring * (SECTORS + 1) + i - 1;
-        indices.push(a, a + 1, b, a + 1, b + 1, b);
-      }
-    }
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-  g.setIndex(indices);
-  const flat = g.toNonIndexed();
-  g.dispose();
-  flat.computeVertexNormals();
-  return flat;
 }

@@ -4,7 +4,12 @@ import { tropicalGround } from './volcano-models.ts';
 import { bakeStaticScenery } from './scenery-geometry.ts';
 import { ForestScenery } from './forest-scenery.ts';
 import { bakeForestStatics, forestGround } from './forest-models.ts';
-import { BIOME_GROUND_Y, movingHazardPose, type BiomeProp } from '../shared/biome-layout.ts';
+import {
+  BIOME_GROUND_Y,
+  VOLCANO_ARCHES,
+  movingHazardPose,
+  type BiomeProp,
+} from '../shared/biome-layout.ts';
 import type { Track } from '../shared/track.ts';
 
 /** Landmarks and decorative animation live with one map root; collision descriptors stay shared. */
@@ -331,52 +336,71 @@ export class BiomeScenery {
     for (const gap of track.GAPS) {
       const at = track.trackAt(gap.s);
       if (track.id === 'forest') {
+        // The axle bridges the river, so the current pushes the lowest paddles downstream.
+        const spot = at.p.clone().addScaledVector(at.n, at.width + 11);
+        const course = track.biome!.river!.sections;
+        const index = course.reduce(
+          (best, section, i) =>
+            section.p.distanceToSquared(spot) < course[best].p.distanceToSquared(spot) ? i : best,
+          0,
+        );
+        const reach = course[index],
+          flow = course[Math.min(index + 1, course.length - 1)].p
+            .clone()
+            .sub(course[Math.max(index - 1, 0)].p);
         const wheel = new T.Group();
-        wheel.position
-          .copy(at.p)
-          .addScaledVector(at.n, at.width + 11)
-          .setY(1.8);
-        wheel.rotation.y = at.yaw;
+        wheel.name = 'timber-mill-wheel';
+        wheel.position.copy(reach.p).setY(1.8);
+        wheel.rotation.y = Math.atan2(flow.x, flow.z);
         root.add(wheel);
-        const rotor = new T.Group();
+        const rotor = new T.Group(),
+          rim = Math.min(2.1, reach.halfWidth * 0.55),
+          bank = reach.halfWidth + 1.3;
         wheel.add(rotor);
-        for (const x of [-1.3, 1.3]) {
-          const rim = new T.Mesh(new T.TorusGeometry(3.7, 0.24, 6, 16), this.mat('#a67a4b'));
-          rim.rotation.y = Math.PI / 2;
-          rim.position.x = x;
-          rotor.add(rim);
+        for (const x of [-rim, rim]) {
+          const hoop = new T.Mesh(new T.TorusGeometry(3.7, 0.24, 6, 16), this.mat('#a67a4b'));
+          hoop.rotation.y = Math.PI / 2;
+          hoop.position.x = x;
+          rotor.add(hoop);
         }
         for (let i = 0; i < 12; i++) {
           const angle = (i / 12) * Math.PI * 2,
             paddle = this.box(
               rotor,
-              3,
-              0.45,
+              rim * 2 + 0.4,
               1.3,
+              0.3,
               0,
-              Math.cos(angle) * 3.5,
-              Math.sin(angle) * 3.5,
+              Math.cos(angle) * 3.4,
+              Math.sin(angle) * 3.4,
               '#bb985d',
             );
           paddle.rotation.x = angle;
-          const spoke = this.box(rotor, 0.23, 7.2, 0.23, 0, 0, 0, '#715738');
-          spoke.rotation.x = angle;
+          if (i >= 6) continue;
+          for (const x of [-rim, rim]) {
+            const spoke = this.box(rotor, 0.23, 7.2, 0.23, x, 0, 0, '#715738');
+            spoke.rotation.x = angle;
+          }
         }
         bakeForestStatics(rotor);
         rotor.userData.forestDynamic = true;
-        const shaft = this.cylinder(wheel, 0.4, 6, 0, 0, 0, '#4d5b51');
+        const shaft = this.cylinder(wheel, 0.4, bank * 2 + 1, 0, 0, 0, '#4d5b51');
         shaft.rotation.z = Math.PI / 2;
-        this.animations.push((t) => (rotor.rotation.x = t * 0.65));
-        for (const x of [-3, 3]) {
-          for (const z of [-gap.length / 2 - 1.5, gap.length / 2 + 1.5])
-            this.box(wheel, 0.45, 4, 0.45, x, 0, z, '#7f6848');
-          this.box(wheel, 0.45, 0.45, gap.length + 4, x, 0.3, 0, '#a78b57');
+        this.animations.push((t) => (rotor.rotation.x = -t * 0.65));
+        // One trestle stands on each bank and carries an end of the axle.
+        for (const x of [-bank, bank]) {
+          for (const z of [-1, 1]) {
+            const leg = this.box(wheel, 0.45, 4.4, 0.45, x, -0.2, z * 1.05, '#7f6848');
+            leg.rotation.x = -z * 0.42;
+          }
+          this.box(wheel, 0.6, 0.5, 1.5, x, 0.1, 0, '#a78b57');
+          this.box(wheel, 0.4, 0.35, 3, x, -1.1, 0, '#a78b57');
         }
       }
     }
     if (track.id === 'volcano') {
       // Basalt arches frame the road without obstructing the racing clearance.
-      for (const u of [0.095, 0.55]) {
+      for (const u of VOLCANO_ARCHES) {
         const at = track.trackAt(u * track.TRACK_LENGTH),
           arch = new T.Group();
         arch.position.copy(at.p);

@@ -1,3 +1,4 @@
+import { renderPromo } from './map-promo.ts';
 import { syncPickupVisuals } from './pickup-visuals.ts';
 // Development-only surface inspection using the production scene and fixed camera positions.
 import { Vector3 } from 'three';
@@ -141,6 +142,7 @@ export async function mountMapCheck(app: HTMLElement) {
   if (woodland) view.add(new Option('Polana / dzika przyroda', 'woodland'));
   if (mapId === 'volcano') {
     view.add(new Option('Krater / lawa', 'crater'));
+    view.add(new Option('Lawospad', 'lava'));
     view.add(new Option('Wybrzeże / tropiki', 'coast'));
   }
   const points: [string, number][] = [
@@ -192,7 +194,7 @@ export async function mountMapCheck(app: HTMLElement) {
     'right',
     'overview',
     ...(woodland ? ['woodland'] : []),
-    ...(mapId === 'volcano' ? ['crater', 'coast'] : []),
+    ...(mapId === 'volcano' ? ['crater', 'coast', 'lava'] : []),
   ].includes(query.get('view') ?? '')
     ? query.get('view')!
     : 'chase';
@@ -217,10 +219,20 @@ export async function mountMapCheck(app: HTMLElement) {
       };
     else if (mode === 'crater')
       scene.inspectionPose = {
-        target: OVERVIEW_CENTER.clone().add(new Vector3(0, 30, 0)),
-        position: OVERVIEW_CENTER.clone().add(new Vector3(68, 106, 100)),
+        target: OVERVIEW_CENTER.clone().add(new Vector3(0, 34, 0)),
+        position: OVERVIEW_CENTER.clone().add(new Vector3(118, 92, 128)),
       };
-    else if (mode === 'coast') {
+    else if (mode === 'lava') {
+      const gap = getTrack(mapId).GAPS.reduce((nearest, g) =>
+          Math.abs(g.s - s) < Math.abs(nearest.s - s) ? g : nearest,
+        ),
+        crossing = trackAt(gap.s).p,
+        away = crossing.clone().sub(OVERVIEW_CENTER).setY(0).normalize();
+      scene.inspectionPose = {
+        target: crossing.clone().addScaledVector(away, -34).setY(6),
+        position: crossing.clone().addScaledVector(away, 24).setY(17),
+      };
+    } else if (mode === 'coast') {
       const normal = at.p.clone().setY(0).normalize(),
         target = normal.clone().multiplyScalar(231);
       scene.inspectionPose = {
@@ -257,7 +269,7 @@ export async function mountMapCheck(app: HTMLElement) {
     history.replaceState(
       null,
       '',
-      `/map-check?map=${mapId}&s=${s.toFixed(1)}&view=${mode}${capture ? '&capture=1' : ''}`,
+      `/map-check?map=${mapId}&s=${s.toFixed(1)}&view=${mode}${capture ? '&capture=1' : ''}${['event', 'age', 'variant'].map((key) => (query.has(key) ? `&${key}=${encodeURIComponent(query.get(key)!)}` : '')).join('')}`,
     );
   }
   locations.onchange = () => {
@@ -275,13 +287,42 @@ export async function mountMapCheck(app: HTMLElement) {
   };
   document.querySelector<HTMLButtonElement>('#map-clear')!.onclick = () =>
     scene.roadEffects.clear();
-  updateView();
+  if (query.get('view') !== 'promo') updateView();
   syncPickupVisuals(
     scene.scene,
     scene.pickups,
     getTrack(mapId).PICKUP_SPAWNS.map((p) => ({ ...p, active: true })),
   );
   await scene.ready;
+  // ?view=promo stages the lobby picture of this map and offers it as a file.
+  if (query.get('view') === 'promo') {
+    const overrides = JSON.parse(query.get('shot') ?? '{}') as Parameters<typeof renderPromo>[2];
+    const url = URL.createObjectURL(await renderPromo(scene, mapId, overrides));
+    const save = document.createElement('a');
+    save.id = 'promo-file';
+    save.href = url;
+    save.download = `${mapId}.png`;
+    save.textContent = 'Zapisz obraz';
+    document.querySelector('#map-status')!.replaceChildren(save);
+    window.addEventListener('pagehide', () => scene.destroy(), { once: true });
+    return;
+  }
+  // ?event=<id>[&age=<ticks>] replays one track event in a loop, or holds it at one moment.
+  const eventId = Number(query.get('event') ?? NaN);
+  if (Number.isInteger(eventId)) {
+    const held = query.get('age'),
+      variant = Number(query.get('variant') ?? 0);
+    let started = performance.now();
+    const replay = () => {
+      const age = held === null ? ((performance.now() - started) / 1000) * 50 : Number(held);
+      if (age > 420) started = performance.now();
+      scene.raceTick = 1000 + age;
+      scene.setPieces.setState([{ id: eventId, tick: 1000, variant, destroyed: 0 }], []);
+    };
+    replay();
+    const replayTimer = window.setInterval(replay, 16);
+    window.addEventListener('pagehide', () => clearInterval(replayTimer), { once: true });
+  }
   let previous = performance.now();
   const frameTimes: number[] = [];
   let meterFrame = 0;

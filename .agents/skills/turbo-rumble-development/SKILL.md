@@ -15,6 +15,7 @@ Find the repository by its `package.json` name `turbo-rumble`; on Benjamin's Mac
 - New wire events: `shared/protocol.ts`, then `server/realtime.ts` and the consuming page. TypeScript types do not validate packets at runtime.
 - Rooms/permissions: `server/rooms.ts`; HTTP: `server/http.ts`; tick and persistence scheduling: `server/runtime.ts`.
 - Visible road edges/curbs/guardrails: `client/track-visuals.ts`; collision geometry stays in `shared/track.ts`. Use dev-only `/map-check` for fixed before/after camera views and avoid coplanar overlapping box surfaces.
+- Track events and breakables: `shared/track-events.ts` (sites and motion), `shared/track-dynamics.ts` (rules), `shared/breakables.ts` (placement); visuals in `client/set-pieces.ts` and `client/debris.ts`. Always keep a warning before danger and a free lane; preview with `/map-check?...&event=<id>&age=<ticks>`.
 - Host/phone UI: `client/pages/`; input transport: `client/core/network.ts`; rendering: `client/scene.ts`; transient effects: `client/race-effects.ts`.
 
 ## Preserve the non-obvious behavior

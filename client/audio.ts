@@ -22,6 +22,10 @@ export const SOUND_EFFECTS = [
   'lap',
   'finish',
   'ready',
+  'warning',
+  'smash',
+  'smash-rock',
+  'impact',
 ] as const;
 export type SoundEffect = (typeof SOUND_EFFECTS)[number];
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
@@ -218,6 +222,31 @@ export function renderEffect(
       tone(440, 660, 0.1, 0.08, 'sine');
       tone(880, 880, 0.12, 0.07, 'sine', 0.08);
       break;
+    case 'warning':
+      // Two short horns over a low rumble: heard as danger, distinct from the countdown.
+      for (const delay of [0, 0.24]) {
+        tone(587, 554, 0.17, 0.1, 'square', delay);
+        tone(294, 277, 0.17, 0.09, 'sawtooth', delay);
+      }
+      hiss(1.1, 0.3, 160, 90);
+      break;
+    case 'smash':
+      hiss(0.1, 0.5, 4200, 900, 0, 'bandpass');
+      hiss(0.16, 0.3, 2600, 500, 0.035, 'bandpass');
+      tone(210, 80, 0.12, 0.2, 'triangle');
+      tone(340, 150, 0.07, 0.1, 'square', 0.03);
+      break;
+    case 'smash-rock':
+      hiss(0.3, 0.5, 1500, 160);
+      hiss(0.35, 0.2, 700, 240, 0.08, 'bandpass');
+      tone(120, 42, 0.26, 0.24, 'triangle');
+      break;
+    case 'impact':
+      sample('explosion', 0.3, 0.7);
+      hiss(0.6, 0.5, 900, 70);
+      hiss(0.12, 0.35, 3200, 700, 0, 'bandpass');
+      tone(74, 25, 0.6, 0.34);
+      break;
   }
   const cleanup = context.createConstantSource();
   cleanup.offset.value = 0;
@@ -240,6 +269,8 @@ export function effectForEvent(event: GameEvent): SoundEffect {
         : event.weapon === 'frost'
           ? 'frost-shot'
           : 'rocket';
+  if (event.type === 'smash')
+    return event.material === 'rock' || event.material === 'lava' ? 'smash-rock' : 'smash';
   return event.type;
 }
 
@@ -382,9 +413,11 @@ export class Sound {
     if (!this.active || !this.context || !this.output) return;
     const now = this.context.currentTime;
     this.recent = this.recent.filter((t) => now - t < 0.12);
-    if (this.recent.length >= 8 && ['collision', 'elimination', 'pickup'].includes(effect)) return;
+    if (this.recent.length >= 8 && ['collision', 'elimination', 'pickup', 'smash'].includes(effect))
+      return;
     this.recent.push(now);
-    if (['explosion', 'finish', 'start'].includes(effect)) this.musicDuckedUntil = now + 0.7;
+    if (['explosion', 'finish', 'start', 'warning', 'impact'].includes(effect))
+      this.musicDuckedUntil = now + 0.7;
     renderEffect(this.context, this.output, effect, now, clamp(intensity, 0, 1), pan, this.samples);
   }
   private clearVehicles() {

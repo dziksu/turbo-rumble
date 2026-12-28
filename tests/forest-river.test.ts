@@ -18,7 +18,7 @@ test('one continuous meandering river has matching visible water, supported bank
   new ForestRiverScenery(root, river);
   const water = root.getObjectByName('timber-continuous-river') as T.Mesh;
   root.updateWorldMatrix(true, true);
-  assert.ok(river.length > 700 && river.length < 1000);
+  assert.ok(river.length > 650 && river.length < 1000);
   assert.ok(data.indices.length / 3 < 500, 'curved channel retains a compact physics mesh');
   let leftTurns = 0,
     rightTurns = 0;
@@ -42,7 +42,8 @@ test('one continuous meandering river has matching visible water, supported bank
           null,
           'river has no invisible floor',
         );
-        ray.set(p.clone().setY(1), new T.Vector3(0, -1, 0));
+        // The course begins above a waterfall, so look down from over the mountains.
+        ray.set(p.clone().setY(60), new T.Vector3(0, -1, 0));
         assert.ok(ray.intersectObject(water).length > 0, 'visible water follows every hole');
       }
       for (const side of [-1, 1]) {

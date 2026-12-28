@@ -226,6 +226,7 @@ export function blast(
       true,
     );
   }
+  race.dynamics.blast(origin);
   race.emit('explosion', position, undefined, undefined, kind, 1);
 }
 function finishProjectile(race: Race, shot: Shot, target?: Car): void {

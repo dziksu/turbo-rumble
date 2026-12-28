@@ -1,12 +1,13 @@
 import * as T from 'three';
 import type { ForestRiver } from '../shared/forest-river.ts';
 import { BIOME_GROUND_Y } from '../shared/biome-layout.ts';
+import { riverLevel, riverMaterial } from './forest-horizon.ts';
 
-const WATER_Y = -1.6,
-  UP = new T.Vector3(0, 1, 0);
+const UP = new T.Vector3(0, 1, 0);
 /** Three continuous ribbons plus one animated instance batch, without overlapping water tiles. */
 export class ForestRiverScenery {
   readonly foam: T.InstancedMesh;
+  readonly water = riverMaterial();
   private matrix = new T.Matrix4();
   private position = new T.Vector3();
   private rotation = new T.Quaternion();
@@ -16,20 +17,21 @@ export class ForestRiverScenery {
     private river: ForestRiver,
   ) {
     const waterPositions: number[] = [],
-      waterColors: number[] = [],
+      waterFlow: number[] = [],
       waterIndices: number[] = [];
     const bankPositions: number[] = [],
       bankColors: number[] = [],
       bankIndices: number[] = [];
-    const shallow = new T.Color('#419c9a'),
-      deep = new T.Color('#155f79'),
-      c = new T.Color();
+    const c = new T.Color();
     for (const [i, s] of river.sections.entries()) {
+      const level = riverLevel(s.p),
+        next = river.sections[Math.min(i + 1, river.sections.length - 1)],
+        // White water on the fall itself and in the pool below it.
+        white = Math.min(1, Math.max(0, level - riverLevel(next.p)) * 0.5 + pool(s.p));
       for (const side of [-1, -0.7, 0, 0.7, 1]) {
         const p = s.p.clone().addScaledVector(s.n, s.halfWidth * side);
-        waterPositions.push(p.x, WATER_Y, p.z);
-        c.copy(deep).lerp(shallow, Math.abs(side) ** 2);
-        waterColors.push(c.r, c.g, c.b);
+        waterPositions.push(p.x, level, p.z);
+        waterFlow.push(s.distance, side * s.halfWidth, Math.abs(side), white);
       }
       if (i)
         for (let lane = 0; lane < 4; lane++) {
@@ -41,8 +43,8 @@ export class ForestRiverScenery {
         const edge = s.p.clone().addScaledVector(s.n, side * s.halfWidth);
         for (const [height, offset, color] of [
           [-3.5, 0, '#394f4c'],
-          [BIOME_GROUND_Y, 0, '#687b67'],
-          [BIOME_GROUND_Y + 0.015, 0.65, '#4b6547'],
+          [Math.max(BIOME_GROUND_Y, level + 0.35), 0, '#687b67'],
+          [Math.max(BIOME_GROUND_Y + 0.015, level + 0.3), 0.65, '#4b6547'],
         ] as const) {
           const p = edge.clone().addScaledVector(s.n, side * offset);
           bankPositions.push(p.x, height, p.z);
@@ -67,18 +69,13 @@ export class ForestRiverScenery {
       g.computeVertexNormals();
       return g;
     };
-    const water = new T.Mesh(
-      geometry(waterPositions, waterColors, waterIndices),
-      new T.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.72,
-        metalness: 0,
-        emissive: '#153d46',
-        emissiveIntensity: 0.16,
-      }),
-    );
+    const surface = new T.BufferGeometry();
+    surface.setAttribute('position', new T.Float32BufferAttribute(waterPositions, 3));
+    surface.setAttribute('aFlow', new T.Float32BufferAttribute(waterFlow, 4));
+    surface.setIndex(waterIndices);
+    surface.computeBoundingSphere();
+    const water = new T.Mesh(surface, this.water);
     water.name = 'timber-continuous-river';
-    water.receiveShadow = true;
     root.add(water);
     const banks = new T.Mesh(
       geometry(bankPositions, bankColors, bankIndices),
@@ -105,6 +102,7 @@ export class ForestRiverScenery {
   }
   update(seconds: number, reducedMotion: boolean) {
     const time = reducedMotion ? 0 : seconds;
+    this.water.uniforms.uTime.value = time;
     for (let i = 0; i < this.foam.count; i++) {
       const u = ((i / this.foam.count) * this.river.length + time * 1.8) % this.river.length;
       let index = 1;
@@ -117,7 +115,7 @@ export class ForestRiverScenery {
         .copy(a.p)
         .lerp(b.p, f)
         .addScaledVector(a.n, Math.sin(i * 2.4) * (a.halfWidth * 0.7))
-        .setY(WATER_Y + 0.035);
+        .setY(riverLevel(this.position) + 0.12);
       // Plane's long local X axis follows the current, with its normal facing up.
       this.rotation.setFromAxisAngle(UP, Math.atan2(-a.t.z, a.t.x));
       this.rotation.multiply(FLOOR_ROTATION);
@@ -127,4 +125,6 @@ export class ForestRiverScenery {
     this.foam.instanceMatrix.needsUpdate = true;
   }
 }
+const pool = (p: T.Vector3) =>
+  p.z < 0 ? Math.max(0, 1 - Math.abs(Math.hypot(p.x, p.z) - 256) / 13) * 0.8 : 0;
 const FLOOR_ROTATION = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -Math.PI / 2);

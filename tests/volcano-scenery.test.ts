@@ -85,7 +85,7 @@ test('Aloha bounds total geometry, spatially instances prototypes and adds no sh
   assert.ok(meshes < 210, `visible mesh budget ${meshes}`);
   assert.ok(triangles < 210000, `triangle budget ${triangles}`);
   assert.ok(transparent <= 6, `transparent mesh budget ${transparent}`);
-  assert.equal(shaders, 2, 'one lava material on the crater pool and combined flows');
+  assert.equal(shaders, 1, 'lake, flanks and both rivers are one lava surface');
   assert.equal(trees.size, 3);
   for (const species of trees.values()) {
     assert.equal(species.geometry.size, 1);

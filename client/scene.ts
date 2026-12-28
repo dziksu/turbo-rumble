@@ -23,6 +23,8 @@ import { getTrack } from '../shared/track.ts';
 import type { MapId } from '../shared/maps.ts';
 import { addBiome, PALETTES } from './biomes.ts';
 import { ImpactShake, RoadEffects } from './race-effects.ts';
+import { DebrisEffects } from './debris.ts';
+import { SetPieces } from './set-pieces.ts';
 import { SceneLighting } from './scene-lighting.ts';
 
 const mat = (color: T.ColorRepresentation, roughness = 0.8) =>
@@ -51,6 +53,11 @@ export class GameScene {
   track = getTrack();
   trackRoot = new T.Group();
   biomeScenery: ReturnType<typeof addBiome> = null;
+  setPieces!: SetPieces;
+  debris: DebrisEffects;
+  /** Smooth race clock between 25 Hz snapshots; stands still while the game is paused. */
+  raceTick = 0;
+  private readonly dusty = new Map<string, number>();
   inspectionPose: { position: T.Vector3; target: T.Vector3 } | null = null;
   renderer: T.WebGLRenderer;
   lighting: SceneLighting;
@@ -118,6 +125,7 @@ export class GameScene {
     this.cameraBase.copy(this.camera.position);
     this.buildTrack();
     this.roadEffects = new RoadEffects(this.scene, this.surfaces);
+    this.debris = new DebrisEffects(this.scene, this.track);
     this.ready = Promise.all([
       this.loadAssets(),
       this.loadDecor(this.trackRoot),
@@ -140,6 +148,7 @@ export class GameScene {
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.debris?.setViewport(h * this.renderer.getPixelRatio());
   }
   roadMesh(width: number, y: number, color: T.ColorRepresentation) {
     const data = this.track.roadGeometry(width, y),
@@ -336,9 +345,13 @@ export class GameScene {
       this.trackRoot.add(mesh);
       this.surfaces.push(mesh);
     }
-    this.biomeScenery = addBiome(this.trackRoot, this.track, (text) =>
-      this.textSprite(text, '#fff0d2', '#31453c', 10, 1.3),
-    );
+    this.setPieces = new SetPieces(this.trackRoot, this.track);
+    this.biomeScenery = addBiome(this.trackRoot, this.track, (text) => {
+      const sign = this.textSprite(text, '#fff0d2', '#31453c', 10, 1.3);
+      // Landmarks stand on the far side of mountains and must not shine through them.
+      sign.material.depthTest = true;
+      return sign;
+    });
     if (this.biomeScenery) {
       this.surfaces.push(this.biomeScenery.ground);
       for (const [id, group] of this.biomeScenery.moving)
@@ -436,6 +449,7 @@ export class GameScene {
     const wheels = new CarWheels(lean);
     // Player colors remain legible even on textured third-party models.
     const stripe = box(1.2, 0.08, 0.65, car.color);
+    stripe.name = 'player-stripe';
     stripe.position.set(0, 0.83, 0);
     lean.add(stripe);
     lean.traverse((object) => {
@@ -482,6 +496,7 @@ export class GameScene {
     if (id === this.track.id) return;
     this.roadEffects.destroy();
     this.scene.remove(this.trackRoot);
+    this.setPieces.dispose();
     disposeResources([this.trackRoot], this.models);
     this.trackRoot = new T.Group();
     this.scene.add(this.trackRoot);
@@ -490,6 +505,7 @@ export class GameScene {
     this.obstacles.clear();
     this.buildTrack();
     this.roadEffects = new RoadEffects(this.scene, this.surfaces);
+    this.debris.setTrack(this.track);
     this.scene.background = new T.Color(PALETTES[id].sky);
     this.scene.fog = new T.Fog(PALETTES[id].sky, 145, 370);
     this.lighting.setMap(this.track);
@@ -505,6 +521,7 @@ export class GameScene {
     if (previous && (snapshot.tick < previous.tick || snapshot.code !== previous.code)) {
       this.lastEvent = 0;
       this.roadEffects.clear();
+      this.debris.clear();
       this.shake.clear();
     }
     if (
@@ -512,9 +529,11 @@ export class GameScene {
       previous?.phase !== snapshot.phase
     ) {
       this.roadEffects.clear();
+      this.debris.clear();
       this.shake.clear();
     }
     this.snapshot = snapshot;
+    this.setPieces.setState(snapshot.trackEvents ?? [], snapshot.broken ?? []);
     if (!this.assetsReady) return;
     for (const c of snapshot.cars) {
       const v = this.cars.get(c.id) ?? this.carVisual(c);
@@ -574,7 +593,11 @@ export class GameScene {
       }
   }
   burst(event: GameEvent) {
-    if (event.type === 'shot' || event.type === 'round' || event.type === 'finish') return;
+    if (['shot', 'round', 'finish', 'warning'].includes(event.type)) return;
+    if (event.type === 'smash' || event.type === 'impact') {
+      this.breakage(event);
+      return;
+    }
     const group = new T.Group();
     group.position.copy(event.position);
     const color =
@@ -595,6 +618,8 @@ export class GameScene {
     }
     if (event.type === 'explosion') {
       this.roadEffects.addScorch(event.position, event.id);
+      this.debris.burst(event.position, 'metal', event.strength === 1 ? 14 : 9, 8);
+      this.debris.cloud(event.position, '#4a4442', 9, 4);
       const target = this.track.cameraPose(
         this.snapshot?.cameraProgress ?? this.cameraProgress,
       ).target;
@@ -624,6 +649,44 @@ export class GameScene {
       kind: event.type,
     });
   }
+  /** Splinters, dust, water and shake for smashed props and heavy landings. */
+  private breakage(event: GameEvent) {
+    const strength = event.strength ?? 0.5,
+      material = event.material ?? 'wood';
+    const target = this.track.cameraPose(
+      this.snapshot?.cameraProgress ?? this.cameraProgress,
+    ).target;
+    const distance = Math.hypot(event.position.x - target.x, event.position.z - target.z);
+    if (event.type === 'smash') {
+      this.debris.burst(
+        event.position,
+        material,
+        Math.round(6 + strength * 14),
+        4 + strength * 4,
+        event.velocity,
+      );
+      if (strength > 0.5) this.shake.trigger(strength * 0.35, distance);
+      return;
+    }
+    this.shake.trigger(strength, distance);
+    const site = this.setPieces.siteAt(event.position);
+    if (site?.motion !== 'topple') {
+      this.debris.burst(event.position, material, 12, 7);
+      this.debris.cloud(event.position, material === 'lava' ? '#7b5a50' : '#d0a883', 9, 5);
+      if (material === 'lava') this.roadEffects.addScorch(event.position, event.id);
+      return;
+    }
+    // A long object raises dust along its whole length; the water tower bursts at the tip.
+    const at = this.track.trackAt(site.s),
+      foot = at.width + 2.6;
+    for (let i = 1; i <= 6; i++) {
+      const p = at.p.clone().addScaledVector(at.n, site.side * (foot - (site.length * i) / 6));
+      p.y = this.track.surfaceHeight(p) + 0.3;
+      this.debris.cloud(p, material === 'rock' ? '#8d8584' : '#d6bd93', 4, 4);
+      if (i > 3 && site.kind === 'tower') this.debris.burst(p, 'water', 12, 7);
+      else if (i > 2) this.debris.burst(p, material, 5, 5);
+    }
+  }
   frame(time: number) {
     if (this.disposed) return;
     const dt = Math.min(0.05, (time - this.lastTime) / 1000 || 0.016);
@@ -642,6 +705,15 @@ export class GameScene {
           visual.rotation.copy(pose.rotation);
         }
       }
+    if (this.snapshot) {
+      const target = this.snapshot.tick;
+      if (this.snapshot.phase !== 'paused') this.raceTick += dt * 50;
+      this.raceTick =
+        Math.abs(this.raceTick - target) > 12
+          ? target
+          : Math.max(target - 3, Math.min(target + 3, this.raceTick));
+    }
+    this.setPieces.update(this.raceTick, this.reducedMotion.matches);
     for (const v of this.cars.values()) {
       const c = v.last,
         target = new T.Vector3(c.position.x, c.position.y, c.position.z),
@@ -682,6 +754,16 @@ export class GameScene {
         this.reducedMotion.matches || !active ? 1 : 0.94 + Math.sin(time / 38 + c.slot) * 0.06;
       v.exhaust.scale.set(flameWidth, flameWidth, 1);
       this.roadEffects.car(c, v.group.position, time, active);
+      if (
+        active &&
+        c.grounded &&
+        c.speed > 13 &&
+        !this.reducedMotion.matches &&
+        time - (this.dusty.get(c.id) ?? 0) > 110
+      ) {
+        this.dusty.set(c.id, time);
+        this.debris.tyreDust(v.group.position, c.yaw, Math.floor(time / 110));
+      }
     }
     for (const obstacle of this.obstacles.values()) {
       obstacle.group.position.lerp(obstacle.position, 1 - Math.exp(-dt * 23));
@@ -793,6 +875,12 @@ export class GameScene {
     this.camera.translateY(offset.y);
     this.camera.rotateZ(offset.roll);
     this.roadEffects.update(paused ? 0 : dt);
+    this.debris.update(
+      paused ? 0 : dt,
+      this.snapshot ? this.raceTick / 50 : this.ambient,
+      this.shadowFocus,
+      !this.reducedMotion.matches && !!(racing || this.inspectionPose),
+    );
     this.lighting.update(
       this.shadowFocus,
       shadowRadius,
@@ -807,6 +895,8 @@ export class GameScene {
     cancelAnimationFrame(this.raf);
     this.resizeObserver.disconnect();
     this.roadEffects.destroy();
+    this.debris.destroy();
+    this.setPieces.dispose();
     this.shake.clear();
     for (const car of this.cars.values()) car.appearance.dispose();
     disposeResources([this.scene, ...this.models], this.weaponModels.roots);

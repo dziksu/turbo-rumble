@@ -1,6 +1,10 @@
 // Gettext-style source keys keep Polish templates readable and allow typed runtime messages.
 export const EN = {
   'Ekran pozostaje włączony': 'Screen stays on',
+  'Ten ekran nie zgaśnie w trakcie gry.': 'This screen won’t turn off while you play.',
+  'Ten ekran może teraz sam zgasnąć.': 'This screen can now turn off on its own.',
+  'Przeglądarka nie pozwala utrzymać ekranu włączonego.':
+    'The browser won’t let us keep the screen on.',
   'Ochrona przed wygaszaniem wymaga HTTPS i obsługiwanej przeglądarki.':
     'Keeping the screen on requires HTTPS and a supported browser.',
   'Wygaszanie ekranu dozwolone': 'Screen sleep allowed',
@@ -250,6 +254,14 @@ export const EN = {
   Czeka: 'Not ready',
   'Cofnij gotowość': 'Undo ready',
   Okrążenie: 'Lap',
+  'Uwaga, pada drzewo': 'Watch out: falling tree',
+  'Uwaga, pada palma': 'Watch out: falling palm',
+  'Uwaga, wali się wieża ciśnień': 'Watch out: water tower collapsing',
+  'Uwaga, wali się skała': 'Watch out: rock column collapsing',
+  'Uwaga, spadają głazy': 'Watch out: falling rocks',
+  'Uwaga, bomby lawowe': 'Watch out: lava bombs',
+  'Uwaga, toczą się kłody': 'Watch out: rolling logs',
+  'Uwaga, toczy się głaz': 'Watch out: rolling boulder',
   'z {total}': 'of {total}',
   'Runda {round}': 'Round {round}',
   'A i D skręcają, spacja używa przedmiotu, strzałka w dół hamuje':

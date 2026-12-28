@@ -1,3 +1,4 @@
+import type { BreakableMaterial } from './breakables.ts';
 import type { RaceSettings } from './maps.ts';
 export type Weapon = 'boost' | 'rocket' | 'mine' | 'frost' | 'pulse';
 export type Phase = 'lobby' | 'countdown' | 'racing' | 'segment' | 'finished' | 'paused';
@@ -64,6 +65,14 @@ export interface ObstacleState {
   position: Vec;
   rotation: Rotation;
 }
+/** A running or finished track event. Its complete motion follows from the start tick. */
+export interface TrackEventState {
+  id: number;
+  tick: number;
+  variant: number;
+  /** Bit per rock, log or trunk that was smashed. */
+  destroyed: number;
+}
 export interface PickupState {
   id: number;
   position: Vec;
@@ -81,12 +90,19 @@ export interface GameEvent {
     | 'elimination'
     | 'round'
     | 'finish'
-    | 'collision';
+    | 'collision'
+    | 'warning'
+    | 'impact'
+    | 'smash';
   position: Vec;
   text?: string;
   color?: string;
   weapon?: Weapon;
   strength?: number;
+  /** What broke or hit the ground, for matching debris and sound. */
+  material?: BreakableMaterial;
+  /** Velocity of the car that smashed it. */
+  velocity?: Vec;
 }
 export interface Result {
   id: string;
@@ -117,6 +133,9 @@ export interface Snapshot {
   message: string;
   canStart: boolean;
   obstacles?: ObstacleState[];
+  trackEvents?: TrackEventState[];
+  /** Ids of breakable props that are currently smashed. */
+  broken?: number[];
 }
 export interface Session {
   code: string;

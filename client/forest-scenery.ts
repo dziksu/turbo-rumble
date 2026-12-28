@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { ForestRiverScenery } from './forest-river.ts';
+import { ForestHorizon } from './forest-horizon.ts';
 import type { Track } from '../shared/track.ts';
 import { BIOME_GROUND_Y } from '../shared/biome-layout.ts';
 import { createForestLayout, type ForestPose } from './forest-layout.ts';
@@ -8,6 +9,7 @@ import {
   forestTree,
   forestRock,
   forestFern,
+  forestFlowers,
   forestLog,
   deerBody,
   deerHead,
@@ -140,6 +142,28 @@ export class ForestScenery {
         forestTree(kind),
         this.layout.trees.filter((t) => t.variant === kind),
         'timber-tree-' + kind,
+      );
+    const horizon = new ForestHorizon(track.biome!.river!);
+    const mountains = new T.Mesh(horizon.geometry(), this.material);
+    mountains.name = 'timber-mountain-horizon';
+    mountains.receiveShadow = true;
+    this.root.add(mountains);
+    const slopes: ForestPose[] = [];
+    for (let i = 0; i < 230; i++) {
+      const a = i * 2.399,
+        r = 262 + ((i * 13.7) % 62),
+        position = new T.Vector3(Math.sin(a) * r, 0, Math.cos(a) * r);
+      if (this.layout.inRiver(position, 9)) continue;
+      position.y = horizon.height(position.x, position.z) - 0.4;
+      slopes.push({ position, yaw: a * 3, scale: 1 + (i % 5) * 0.16, variant: i % 4 });
+    }
+    this.instances(forestTree(0), slopes, 'timber-mountain-pines', false);
+    for (const [i, petal] of ['#f2d14b', '#e88aa8', '#8fa4ee', '#f4efe2'].entries())
+      this.instances(
+        forestFlowers(petal),
+        this.layout.flowers.filter((p) => p.variant === i),
+        'timber-meadow-flowers',
+        false,
       );
     this.instances(forestRock(), this.layout.rocks, 'timber-mossy-granite');
     this.instances(

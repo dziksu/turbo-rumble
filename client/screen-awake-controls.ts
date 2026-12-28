@@ -1,6 +1,7 @@
 import { ScreenAwake } from './screen-awake.ts';
 import { onLanguageChange, t } from './i18n.ts';
 import { icon } from './icons.ts';
+import { toast } from './core/dom.ts';
 
 const STORAGE_KEY = 'turbo:screen-awake';
 
@@ -36,13 +37,13 @@ export function mountScreenAwake(button: HTMLButtonElement) {
     button.setAttribute('aria-pressed', String(status === 'active'));
     button.setAttribute('aria-label', label);
     button.title = label;
-    button.innerHTML = icon(status === 'active' ? 'sun' : 'moon');
+    button.innerHTML = icon(status === 'active' ? 'screenOn' : 'screenSleep');
     if ('labelled' in button.dataset)
       button.append(status === 'active' ? t('Ekran nie zgaśnie') : t('Ekran może zgasnąć'));
   };
   screen.onChange = refresh;
-  button.onclick = () => {
-    if (screen.status === 'blocked') void screen.refresh();
+  button.onclick = async () => {
+    if (screen.status === 'blocked') await screen.refresh();
     else {
       const enabled = !screen.wanted;
       try {
@@ -50,8 +51,13 @@ export function mountScreenAwake(button: HTMLButtonElement) {
       } catch {
         /* Optional. */
       }
-      void screen.setEnabled(enabled);
+      await screen.setEnabled(enabled);
     }
+    // The lock itself is invisible, so say what the click changed.
+    const status = screen.status;
+    if (status === 'active') toast('Ten ekran nie zgaśnie w trakcie gry.');
+    else if (status === 'off') toast('Ten ekran może teraz sam zgasnąć.');
+    else if (status === 'blocked') toast('Przeglądarka nie pozwala utrzymać ekranu włączonego.');
   };
   const events = new AbortController();
   document.addEventListener(

@@ -26,6 +26,7 @@ import { connectGame, createInput, type GameSocket } from '../core/network.ts';
 import { getScene } from '../core/scene.ts';
 import { Sound } from '../audio.ts';
 import type { GameScene } from '../scene.ts';
+import type { TrackEventKind } from '../../shared/track-events.ts';
 import {
   type CarState,
   type Session,
@@ -93,6 +94,7 @@ export async function hostPage(code: string, watch = false) {
       <div id="race-hud" hidden>
         <ol class="standings" id="standings"></ol>
         <p class="lap-banner" id="lap-value"></p>
+        <p class="event-alert" id="event-alert" role="status" hidden></p>
         <p class="hud-chip hud-round" id="round-number"></p>
         <p class="hud-chip hud-keys" id="keyboard-hint" hidden></p>
         <p class="hud-chip hud-room">Pokój <b>${code}</b></p>
@@ -288,6 +290,7 @@ function renderHost(state: Snapshot | null) {
       : t('+ Klawiatura');
   }
   renderHud(state, rankedCars);
+  renderAlert(state);
   const center = $('#host-center');
   center.hidden = !['countdown', 'segment', 'paused'].includes(state.phase) || summaryPending;
   renderCenter(center, state, rankedCars);
@@ -362,6 +365,25 @@ function renderSeats(state: Snapshot) {
       return row;
     }),
   );
+}
+function alertText(kind: TrackEventKind) {
+  return {
+    tree: t('Uwaga, pada drzewo'),
+    palm: t('Uwaga, pada palma'),
+    tower: t('Uwaga, wali się wieża ciśnień'),
+    column: t('Uwaga, wali się skała'),
+    rockfall: t('Uwaga, spadają głazy'),
+    lavabombs: t('Uwaga, bomby lawowe'),
+    logs: t('Uwaga, toczą się kłody'),
+    boulder: t('Uwaga, toczy się głaz'),
+  }[kind];
+}
+function renderAlert(state: Snapshot) {
+  const alert = $('#event-alert');
+  const kind = state.phase === 'racing' ? (scene?.setPieces.warning(state.tick) ?? null) : null;
+  const text = kind ? alertText(kind) : '';
+  if (alert.textContent !== text) alert.textContent = text;
+  alert.hidden = !kind;
 }
 let hudSignature = '',
   centerSignature = '';
