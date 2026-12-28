@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.8.2](https://github.com/dziksu/turbo-rumble/compare/v1.8.1...v1.8.2) (2026-12-28)
+
+### Bug Fixes
+
+- **seo:** refresh the sharing image and give room links their own address ([27d31fe](https://github.com/dziksu/turbo-rumble/commit/27d31fe30ce550e7701e59b7112af6ad7408f459))
+
 ## [1.8.1](https://github.com/dziksu/turbo-rumble/compare/v1.8.0...v1.8.1) (2026-12-28)
 
 ### Documentation
