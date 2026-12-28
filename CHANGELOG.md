@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.9.0](https://github.com/dziksu/turbo-rumble/compare/v1.8.3...v1.9.0) (2026-12-28)
+
+### Features
+
+- **i18n:** add German, Spanish and French, plainer page texts and a press kit ([2012308](https://github.com/dziksu/turbo-rumble/commit/20123082a9c12912be7066d6394eceb7ec634231))
+
 ## [1.8.3](https://github.com/dziksu/turbo-rumble/compare/v1.8.2...v1.8.3) (2026-12-28)
 
 ### Tests
