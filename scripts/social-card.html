@@ -23,37 +23,36 @@
       html,
       body {
         margin: 0;
-        background: #101c22;
+        background: #ffc44a;
       }
       .card {
         width: 1200px;
         height: 630px;
         overflow: hidden;
         position: relative;
-        color: #fff8ec;
+        background: #fff;
+        color: #172536;
         font-family: Space, sans-serif;
       }
       .art {
         position: absolute;
-        inset: 0;
-        width: 100%;
+        inset: 0 0 0 auto;
+        width: 700px;
         height: 100%;
         object-fit: cover;
-        object-position: 60% center;
-      }
-      .shade {
-        position: absolute;
-        inset: 0;
-        background:
-          linear-gradient(90deg, #0b171ff5, #0b171fd6 32%, #0b171f24 72%),
-          linear-gradient(0deg, #0b171fe6, transparent 45%);
+        object-position: 94% center;
+        clip-path: polygon(126px 0, 100% 0, 100% 100%, 0 100%);
       }
       .content {
         position: absolute;
-        inset: 44px 52px 38px;
+        inset: 0 auto 0 0;
+        width: 612px;
+        padding: 48px 0 46px 56px;
         display: flex;
         flex-direction: column;
         align-items: flex-start;
+        background: #ffc44a;
+        clip-path: polygon(0 0, 100% 0, calc(100% - 126px) 100%, 0 100%);
       }
       .brand {
         display: flex;
@@ -63,54 +62,38 @@
       .bolt {
         display: grid;
         place-items: center;
+        width: 64px;
         height: 64px;
-        width: 58px;
-        background: #ffc34a;
-        border-radius: 10px;
-        color: #172536;
-        font: 68px/1 sans-serif;
-        transform: skew(-8deg);
+        background: #172536;
+        border-radius: 15px;
+      }
+      .bolt svg {
+        width: 50px;
+        fill: #ffc44a;
       }
       .brand img {
-        width: 133px;
-        height: auto;
-        filter: brightness(0) invert(1);
+        height: 58px;
+        width: auto;
       }
       h1 {
         font:
-          400 61px/1.04 Bungee,
+          400 62px/1.06 Bungee,
           sans-serif;
-        letter-spacing: -1.8px;
-        margin: 40px 0 20px;
-      }
-      h1 span {
-        color: #ffc34a;
+        margin: 40px 0 24px;
+        white-space: nowrap;
       }
       p {
-        font-size: 24px;
-        line-height: 1.4;
+        font-size: 27px;
+        line-height: 1.35;
         margin: 0;
       }
-      .tags {
-        font-size: 14px;
-        letter-spacing: 1.5px;
-        margin-top: 28px;
-        color: #ffc34a;
-      }
-      footer {
+      .address {
         margin-top: auto;
-        display: flex;
-        width: 100%;
-        justify-content: space-between;
-        align-items: center;
-        border-top: 1px solid #fff5;
-        padding-top: 20px;
-        font-size: 18px;
-      }
-      footer span {
-        color: #d8e7e0;
-        font-size: 13px;
-        letter-spacing: 2px;
+        padding: 13px 22px 14px;
+        border-radius: 14px;
+        background: #172536;
+        color: #fff;
+        font-size: 24px;
       }
     </style>
   </head>
@@ -121,15 +104,16 @@
         src="/assets/cinematics/desert.webp"
         alt="Cinematic menu illustration with racing cars and an explosion"
       />
-      <div class="shade"></div>
       <div class="content">
         <div class="brand">
-          <span class="bolt">ϟ</span><img src="/brand-wordmark.svg" alt="Turbo Rumble" />
+          <span class="bolt"
+            ><svg viewBox="0 0 64 64" aria-hidden="true">
+              <path d="M39 6 16 35h15l-6 23 26-32H35z" /></svg></span
+          ><img src="/brand-wordmark.svg" alt="Turbo Rumble" />
         </div>
-        <h1>TINY CARS.<br /><span>BIG MAYHEM.</span></h1>
-        <p>One screen.<br />Phones as controllers.</p>
-        <div class="tags">2–8 PLAYERS &nbsp; / &nbsp; THREE MAPS &nbsp; / &nbsp; FREE TO PLAY</div>
-        <footer>turborumble.rastwork.pl <span>PLAY IN YOUR BROWSER ↗</span></footer>
+        <h1>RACE YOUR<br />FRIENDS OFF<br />THE ROAD</h1>
+        <p>Free racing game for 2–8 players.<br />Steer with your phones.</p>
+        <div class="address">turborumble.rastwork.pl</div>
       </div>
     </main>
   </body>

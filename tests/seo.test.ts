@@ -14,7 +14,7 @@ test('crawlers receive page content, canonical metadata and the real social imag
     ['index.html', 'index.html'],
     ['public/robots.txt', 'robots.txt'],
     ['public/sitemap.xml', 'sitemap.xml'],
-    ['public/social/turbo-rumble-og.jpg', 'social/turbo-rumble-og.jpg'],
+    [`public${SOCIAL_IMAGE_PATH}`, SOCIAL_IMAGE_PATH.slice(1)],
   ])
     copyFileSync(resolve(source!), resolve(folder, 'dist', destination!));
   const server = await createGameServer({
@@ -79,6 +79,15 @@ test('crawlers receive page content, canonical metadata and the real social imag
       assert.equal(page.headers.get('x-robots-tag'), 'noindex, nofollow');
       assert.match(await page.text(), /name="robots" content="noindex, nofollow"/);
     }
+    // Shared room links must not unfurl as the home page.
+    for (const path of ['/room/ABC234', '/watch/ABC234']) {
+      const body = await fetch(base + path).then((response) => response.text());
+      assert.ok(body.includes(`rel="canonical" href="${SITE_URL}${path}"`));
+      assert.ok(body.includes(`property="og:url" content="${SITE_URL}${path}"`));
+      assert.ok(body.includes(`property="og:image" content="${SITE_URL}${SOCIAL_IMAGE_PATH}"`));
+    }
+    const joinHtml = await fetch(base + '/join?code=ABC234').then((response) => response.text());
+    assert.ok(!joinHtml.includes('og:url') && !joinHtml.includes('rel="canonical"'));
     const statsHtml = await fetch(base + '/stats').then((response) => response.text());
     assert.match(statsHtml, /<h1>Player activity<\/h1>/);
     assert.ok(!statsHtml.includes('Aktywność graczy'));

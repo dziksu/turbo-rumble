@@ -1,5 +1,5 @@
 export const SITE_URL = 'https://turborumble.rastwork.pl';
-export const SOCIAL_IMAGE_PATH = '/social/turbo-rumble-og.jpg';
+export const SOCIAL_IMAGE_PATH = '/social/turbo-rumble-share.jpg';
 export type SiteLanguage = 'en' | 'pl';
 
 const copy = {
@@ -29,7 +29,7 @@ const copy = {
       description: 'Return to Turbo Rumble and start a race with your friends.',
     },
     imageAlt:
-      'Turbo Rumble cinematic menu illustration with low-poly racing cars, an explosion and the words Tiny cars. Big mayhem.',
+      'Low-poly cars racing past an explosion, next to the words Race your friends off the road and the Turbo Rumble logo.',
   },
   pl: {
     home: {
@@ -60,7 +60,7 @@ const copy = {
       description: 'Wróć do Turbo Rumble i rozpocznij wyścig ze znajomymi.',
     },
     imageAlt:
-      'Filmowa ilustracja menu Turbo Rumble: samochody low poly, wybuch i napis Tiny cars. Big mayhem.',
+      'Samochody low poly na tle wybuchu, obok logo Turbo Rumble i napis Race your friends off the road.',
   },
 } as const;
 
@@ -82,12 +82,16 @@ export function pageMetadata(pathname: string, language: SiteLanguage = 'en', or
               ? 'private'
               : 'missing';
   const indexable = page === 'home' || page === 'author' || page === 'credits';
+  // An invitation must unfurl as itself: link previews follow og:url and canonical. The room code
+  // of /join lives in the query, which is not known here, so that page declares no address.
+  const ownAddress = indexable || page === 'private';
   return {
     ...copy[language][page],
     page,
     indexable,
     robots: indexable ? 'index, follow, max-image-preview:large' : 'noindex, nofollow',
-    canonical: new URL(indexable ? path : '/', origin).href,
+    canonical: new URL(ownAddress ? path : '/', origin).href,
+    declaresAddress: path !== '/join',
     image: new URL(SOCIAL_IMAGE_PATH, origin).href,
     imageAlt: copy[language].imageAlt,
     locale: language === 'pl' ? 'pl_PL' : 'en_US',
@@ -119,12 +123,16 @@ export function renderPageHtml(html: string, pathname = '/', origin = SITE_URL) 
     `<title>${escape(meta.title)}</title>`,
     tag('name', 'description', meta.description),
     tag('name', 'robots', meta.robots),
-    `<link rel="canonical" href="${escape(meta.canonical)}" />`,
+    ...(meta.declaresAddress
+      ? [
+          `<link rel="canonical" href="${escape(meta.canonical)}" />`,
+          tag('property', 'og:url', meta.canonical),
+        ]
+      : []),
     tag('property', 'og:type', 'website'),
     tag('property', 'og:site_name', 'Turbo Rumble'),
     tag('property', 'og:title', meta.title),
     tag('property', 'og:description', meta.description),
-    tag('property', 'og:url', meta.canonical),
     tag('property', 'og:locale', meta.locale),
     tag('property', 'og:locale:alternate', 'pl_PL'),
     tag('property', 'og:image', meta.image),
