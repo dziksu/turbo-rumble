@@ -747,10 +747,6 @@ select.button {
   flex: none;
   object-fit: cover;
 }
-.mode-option b,
-.mode-option small {
-  display: block;
-}
 
 /* The shared race screen */
 .host-shell,
@@ -1406,11 +1402,6 @@ select.button {
   .mode-option b {
     font-size: 1.75rem;
   }
-  .mode-option small {
-    margin-top: 0.125rem;
-    font-size: 1.1875rem;
-    font-weight: 600;
-  }
   .home-create-hint {
     display: none;
   }
@@ -1728,8 +1719,8 @@ select.button {
   .ammo {
     font-size: 1.25rem;
   }
-  .host-shell[data-mode='arena'] .lap-banner,
-  .host-shell[data-mode='arena'] .event-alert {
+  .host-shell[data-game-mode='arena'] .lap-banner,
+  .host-shell[data-game-mode='arena'] .event-alert {
     left: 57.5%;
   }
   .standings {
@@ -2360,9 +2351,6 @@ select.button {
     width: 3.5rem;
     height: 3.25rem;
     border-radius: 0.625rem;
-  }
-  .mode-option small {
-    font-size: 0.875rem;
   }
   .home-create .button {
     justify-content: center;

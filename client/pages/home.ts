@@ -56,13 +56,13 @@ export async function home() {
           Nie macie pokoju? Otwórz go na telewizorze lub komputerze, żeby wszyscy widzieli.
         </p>
         <div class="mode-picker" role="group" aria-label="Tryb gry">
-          <button type="button" class="mode-option" data-mode="race" aria-pressed="true">
+          <button type="button" class="mode-option" data-game-mode="race" aria-pressed="true">
             <img src="/assets/maps/desert.webp" alt="" width="1280" height="720" decoding="async" />
-            <span><b>Wyścig</b><small>Trzy trasy</small></span>
+            <b>Wyścig</b>
           </button>
-          <button type="button" class="mode-option" data-mode="arena" aria-pressed="false">
+          <button type="button" class="mode-option" data-game-mode="arena" aria-pressed="false">
             <img src="/assets/maps/arena.webp" alt="" width="1280" height="720" decoding="async" />
-            <span><b>Arena</b><small>Ostatnie auto wygrywa</small></span>
+            <b>Arena</b>
           </button>
         </div>
         <button class="button cta ink" id="create-room">
@@ -173,15 +173,14 @@ export async function home() {
   let mode: GameMode = 'race';
   const choose = (next: GameMode) => {
     mode = next;
-    document.body.dataset.mode = mode;
     for (const button of app.querySelectorAll<HTMLElement>('.mode-option'))
-      button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+      button.setAttribute('aria-pressed', String(button.dataset.gameMode === mode));
     for (const text of app.querySelectorAll<HTMLElement>('[data-mode-text]'))
       text.hidden = text.dataset.modeText !== mode;
     background.show(mode);
   };
   for (const button of app.querySelectorAll<HTMLElement>('.mode-option'))
-    button.onclick = () => choose(button.dataset.mode as GameMode);
+    button.onclick = () => choose(button.dataset.gameMode as GameMode);
   // A link from the press kit or a chat can open the page with the arena already chosen.
   choose(parseGameMode(new URLSearchParams(location.search).get('mode')) ?? 'race');
   $('#create-room').onclick = () => void createGame(mode);

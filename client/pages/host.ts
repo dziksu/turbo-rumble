@@ -264,7 +264,7 @@ function renderHost(state: Snapshot | null) {
   const summaryPending = waitingForSummary(state);
   $('#lobby-panel').hidden = !lobby;
   const arena = isArena(state.settings);
-  $('.host-shell').dataset.mode = arena ? 'arena' : 'race';
+  $('.host-shell').dataset.gameMode = arena ? 'arena' : 'race';
   $('#race-hud').hidden =
     !['racing', 'countdown'].includes(state.phase) && !(arena && summaryPending);
   const resultDialog = $<HTMLDialogElement>('#results');
