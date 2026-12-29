@@ -1,8 +1,13 @@
-const scenes = [
-  '/assets/cinematics/desert.webp',
-  '/assets/cinematics/forest.webp',
-  '/assets/cinematics/volcano.webp',
-] as const;
+import type { GameMode } from '../shared/maps.ts';
+
+const SCENES: Record<GameMode, readonly string[]> = {
+  race: [
+    '/assets/cinematics/desert.webp',
+    '/assets/cinematics/forest.webp',
+    '/assets/cinematics/volcano.webp',
+  ],
+  arena: ['/assets/cinematics/arena.webp'],
+};
 const SCENE_MS = 9000;
 
 /** Cross-fades the menu pictures in a loop; reduced motion keeps the first one still. */
@@ -10,23 +15,24 @@ export function mountCinematicBackground(root: HTMLElement) {
   const images = [...root.querySelectorAll<HTMLImageElement>('.cinema-image')];
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const events = new AbortController();
+  let scenes = SCENES.race;
   let current = 0;
   let active = 0;
   let ticket = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  /** Only the clock stops. A picture that is already loading belongs to the chosen mode and may finish. */
   function stop() {
-    ticket++;
     clearTimeout(timer);
   }
   function schedule() {
     stop();
-    if (!motion.matches && !document.hidden && !events.signal.aborted)
+    if (scenes.length > 1 && !motion.matches && !document.hidden && !events.signal.aborted)
       timer = setTimeout(() => void showNext(), SCENE_MS);
   }
-  async function showNext() {
+  async function showNext(step = 1) {
     const request = ++ticket;
-    current = (current + 1) % scenes.length;
+    current = (current + step) % scenes.length;
     const image = new Image();
     image.src = scenes[current]!;
     try {
@@ -47,8 +53,19 @@ export function mountCinematicBackground(root: HTMLElement) {
   window.addEventListener('pageshow', schedule, { signal: events.signal });
   window.addEventListener('pagehide', stop, { signal: events.signal });
   import.meta.hot?.dispose(() => {
+    ticket++;
     stop();
     events.abort();
   });
   schedule();
+  return {
+    /** Pictures follow the chosen game mode at once, also with reduced motion. */
+    show(mode: GameMode) {
+      if (scenes === SCENES[mode]) return;
+      stop();
+      scenes = SCENES[mode];
+      current = 0;
+      void showNext(0);
+    },
+  };
 }

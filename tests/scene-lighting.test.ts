@@ -23,7 +23,7 @@ test('overview shadows cover every road segment and tall scenery on all maps, in
   try {
     for (const id of ['desert', 'forest', 'volcano', 'desert'] satisfies MapId[]) {
       const track = getTrack(id);
-      lighting.setMap(track);
+      lighting.setStage(track);
       lighting.update(track.OVERVIEW_CENTER, track.OVERVIEW_RADIUS + 70, false);
       assert.equal(scene.children.length, 4);
       assert.equal(
@@ -53,7 +53,7 @@ test('race shadows follow the complete track instead of a fixed window at the or
   try {
     for (const id of ['desert', 'forest', 'volcano'] satisfies MapId[]) {
       const track = getTrack(id);
-      lighting.setMap(track);
+      lighting.setStage(track);
       for (let s = 0; s < track.TRACK_LENGTH; s += 20) {
         const pose = track.cameraPose(s);
         lighting.update(pose.target, 120, true);
@@ -80,7 +80,7 @@ test('shadow texture budget reuses only static maps and refreshes moving cars on
   const focus = track.OVERVIEW_CENTER.clone();
   try {
     assert.deepEqual(lighting.sun.shadow.mapSize.toArray(), [1024, 1024]);
-    lighting.setMap(track);
+    lighting.setStage(track);
     lighting.update(focus, 75, false);
     assert.equal(lighting.sun.shadow.needsUpdate, true);
     lighting.sun.shadow.needsUpdate = false; // Simulate a completed shadow render.
@@ -115,7 +115,7 @@ test('race shadows include visible ground corners on portrait, widescreen and ul
   try {
     for (const id of ['desert', 'forest', 'volcano'] satisfies MapId[]) {
       const track = getTrack(id);
-      lighting.setMap(track);
+      lighting.setStage(track);
       for (let s = 0; s < track.TRACK_LENGTH; s += 100) {
         const pose = track.cameraPose(s);
         for (const aspect of [390 / 844, 16 / 9, 21 / 9]) {
@@ -152,7 +152,7 @@ test('shadow depth range stays fixed while the camera follows a car around each 
   try {
     for (const id of ['desert', 'forest', 'volcano'] satisfies MapId[]) {
       const track = getTrack(id);
-      lighting.setMap(track);
+      lighting.setStage(track);
       const { near, far } = lighting.sun.shadow.camera;
       for (let s = 0; s < track.TRACK_LENGTH; s += 5) {
         lighting.update(track.cameraPose(s).target, 120, true);

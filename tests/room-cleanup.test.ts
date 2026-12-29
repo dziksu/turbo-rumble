@@ -13,7 +13,7 @@ import { ResultsStore } from '../server/results-store.ts';
 import { RoomRegistry, type Room } from '../server/rooms.ts';
 import { startRuntime } from '../server/runtime.ts';
 import type { ClientToServerEvents, ServerToClientEvents } from '../shared/protocol.ts';
-import { initPhysics } from '../shared/simulation.ts';
+import { initPhysics, Race } from '../shared/simulation.ts';
 import type { Phase, Session } from '../shared/types.ts';
 
 await initPhysics();
@@ -347,7 +347,9 @@ test('map changes do not restart a disconnected player deadline, and race remova
   assert.equal(room.race.pendingDeaths.has(absent.playerId!), false);
   assert.ok(room.race.deaths.every((group) => !group.includes(absent.playerId!)));
   assert.equal(room.race.lastCollision.has(absent.playerId!), false);
-  assert.doesNotThrow(() => room.race.endSegment(true));
+  assert.ok(room.race instanceof Race);
+  const race = room.race;
+  assert.doesNotThrow(() => race.endSegment(true));
   assert.ok(room.race.results.every((result) => result.id !== absent.playerId));
   const finished = room.race.results;
   room.playerSockets.delete(online.playerId!);
@@ -483,6 +485,7 @@ test('final podium stays for five revealed seconds, then every player returns un
   const admin = room.race.adminId,
     settings = { ...room.race.settings };
   room.race.start();
+  assert.ok(room.race instanceof Race);
   room.race.finish();
   const finalResults = [...room.race.results],
     matchId = room.matchId;
@@ -526,6 +529,7 @@ test('a failed result save keeps the final podium until persistence succeeds', (
   room.emptySince = null;
   registry.command(room, { action: 'bot' });
   registry.command(room, { action: 'bot' });
+  assert.ok(room.race instanceof Race);
   room.race.finish();
   const finished = [...room.race.results];
   const save = results.save.bind(results);

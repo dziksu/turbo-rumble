@@ -154,9 +154,21 @@ export const MAPS: Record<MapId, MapDefinition> = {
     ],
   },
 };
+export type GameMode = 'race' | 'arena';
+export const GAME_MODES: readonly GameMode[] = ['race', 'arena'];
+/** The arena has no road, so it is not a track and never appears in MAPS. */
+export const ARENA = { name: 'Crusher Coliseum', subtitle: 'Arena · walka do ostatniego auta' };
+export const DEFAULT_ARENA_ROUNDS = 5;
 export interface RaceSettings {
+  /** Missing means a race; settings of the other mode are kept for switching back. */
+  mode?: GameMode;
   mapId: MapId;
   lapLimit: number;
   winningScore: number;
+  /** Arena match length. */
+  rounds?: number;
 }
+export const isArena = (settings?: Pick<RaceSettings, 'mode'>) => settings?.mode === 'arena';
+export const arenaRounds = (settings?: Pick<RaceSettings, 'rounds'>) =>
+  settings?.rounds ?? DEFAULT_ARENA_ROUNDS;
 export const DEFAULT_SETTINGS: RaceSettings = { mapId: 'desert', lapLimit: 3, winningScore: 10 };

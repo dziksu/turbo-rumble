@@ -11,6 +11,7 @@ Find the repository by its `package.json` name `turbo-rumble`; on Benjamin's Mac
 
 - Driving/grip/drift: `shared/driving.ts`; authority and phase transitions: `shared/simulation.ts`.
 - Trailing-car assistance: `shared/catch-up.ts`. It adjusts target speed only; it never steers, consumes an item, sets the nitro flag or stacks with nitro. Preserve its fade and suppression during braking, frost, impacts, air and wrong-way driving.
+- Shared match base (cars, input, weapons, deaths): `shared/match.ts`; races: `shared/simulation.ts`; arena rules and hazards: `shared/arena.ts`, `shared/arena-hazards.ts` (poses shared with the client), `shared/arena-layout.ts`, `shared/arena-bot.ts`. Arena view: `client/arena-*.ts`, HUD: `client/arena-hud.ts`. Every hazard needs a warning first. Take a body off its list before removing it from Rapier; reading a removed body crashes the whole WASM instance.
 - Weapons, swept hits and explosion impulses: `shared/weapons.ts`; public state/entities: `shared/types.ts` / `shared/entities.ts`.
 - New wire events: `shared/protocol.ts`, then `server/realtime.ts` and the consuming page. TypeScript types do not validate packets at runtime.
 - Rooms/permissions: `server/rooms.ts`; HTTP: `server/http.ts`; tick and persistence scheduling: `server/runtime.ts`.

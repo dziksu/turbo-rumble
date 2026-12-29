@@ -36,4 +36,6 @@ Do not deploy, push, change global services or overwrite a database merely becau
 
 ## Maps and room rules
 
+`settings.mode` is `race` (default, also when missing) or `arena`. `shared/create-match.ts` builds `Race` or `Arena`; both extend `Match` in `shared/match.ts`. The arena has no track: never read `race.track` without knowing that the match is a `Race`. Use `QA_MODE=arena` for an isolated arena playtest.
+
 Map definitions live in `shared/maps.ts`; use `race.track` / `scene.track` for map-specific geometry. Named exports from `shared/track.ts` are desert-only compatibility fixtures, never global mutable state. Client biomes live in `client/biomes.ts`; real holes, ramps and lava/river elimination are server-authoritative. Room setup lives in `client/room-settings.ts` and `server/rooms.ts`. The first human is admin; only their current authenticated controller can configure rules. Preserve automatic 5-second starts, cancellation on unready/disconnect/new join, and readiness reset after rule changes. Use `QA_MAP=forest|volcano` for isolated network playtests.

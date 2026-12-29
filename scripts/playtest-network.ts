@@ -44,6 +44,9 @@ import { resolve, dirname } from 'node:path';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { getTrack } from '../shared/track.ts';
 import { MAPS, type MapId } from '../shared/maps.ts';
+import { HUB, edgeDistance } from '../shared/arena-layout.ts';
+/** QA_MODE=arena plays the arena instead of a race. */
+const arena = process.env.QA_MODE === 'arena';
 const base = process.env.GAME_URL || 'http://localhost:4317';
 const joinedCode = process.env.ROOM_CODE;
 const out = process.env.QA_REPORT || resolve('data', 'playtest-report.json');
@@ -166,6 +169,23 @@ async function cmd(socket: GameSocket, action: string, id?: string) {
 async function ready(socket: GameSocket) {
   await socket.timeout(4000).emitWithAck('ready', true);
 }
+/** Chases the nearest rival, but turns back before the edge of the remaining floor. */
+function arenaTarget(id: string) {
+  const car = latest.cars.find((c) => c.id === id)!,
+    rival = latest.cars
+      .filter((c) => c.alive && c.id !== id)
+      .sort(
+        (a, b) =>
+          Math.hypot(a.position.x - car.position.x, a.position.z - car.position.z) -
+          Math.hypot(b.position.x - car.position.x, b.position.z - car.position.z),
+      )[0];
+  if (!rival || edgeDistance(car.position, latest.arena?.ringsLeft ?? 0) < 5) {
+    // Aim beside the hub, not at it.
+    const angle = Math.atan2(car.position.x, car.position.z) + 1.2;
+    return { x: Math.sin(angle) * (HUB.radius + 4), z: Math.cos(angle) * (HUB.radius + 4) };
+  }
+  return rival.position;
+}
 function drive(s: GameSocket, auth: Session, slot: number) {
   let seq = 0,
     actionSeq = 0,
@@ -179,13 +199,17 @@ function drive(s: GameSocket, auth: Session, slot: number) {
     let left = false,
       right = false;
     if (c) {
-      const track = getTrack(latest.settings?.mapId ?? 'desert');
-      const tr = track.projectOnTrack(c.position, projection);
-      projection = tr.s;
-      const lane = ((slot % 3) - 1) * 1.5 + Math.sin(c.progress / 36 + slot) * 0.7;
-      const lookahead = track.trackAt(tr.s + Math.max(5, c.speed * 0.42)),
-        target = lookahead.p.addScaledVector(lookahead.n, lane),
-        desired = Math.atan2(target.x - c.position.x, target.z - c.position.z),
+      let target: { x: number; z: number };
+      if (latest.arena) target = arenaTarget(c.id);
+      else {
+        const track = getTrack(latest.settings?.mapId ?? 'desert');
+        const tr = track.projectOnTrack(c.position, projection);
+        projection = tr.s;
+        const lane = ((slot % 3) - 1) * 1.5 + Math.sin(c.progress / 36 + slot) * 0.7;
+        const lookahead = track.trackAt(tr.s + Math.max(5, c.speed * 0.42));
+        target = lookahead.p.addScaledVector(lookahead.n, lane);
+      }
+      const desired = Math.atan2(target.x - c.position.x, target.z - c.position.z),
         error = Math.atan2(Math.sin(desired - c.yaw), Math.cos(desired - c.yaw));
       left = error > 0.07;
       right = error < -0.07;
@@ -220,7 +244,7 @@ try {
     report.result = latest.results;
     check('shared full match finished with independent Socket.IO controller');
   } else {
-    session = await post('/api/rooms', {});
+    session = await post('/api/rooms', arena ? { mode: 'arena' } : {});
     host = await connect(session);
     observe(host);
     report.room = session.code;
@@ -273,12 +297,18 @@ try {
       drivers[0].s.emit('input', value as Input);
     check('owner starts valid match', (await cmd(host, 'start')).ok);
     const initial = await until((s) => s.phase === 'racing');
-    const initialProgress = initial.cars.map((c) => ({ id: c.id, progress: c.progress }));
+    const initialCars = new Map(initial.cars.map((c) => [c.id, c]));
     await until((s) => s.phase === 'racing' && s.tick > initial.tick + 80);
     check(
       'real controllers move cars',
       latest.cars.some(
-        (c) => c.progress > initialProgress.find((x) => x.id === c.id)!.progress + 1,
+        (c) =>
+          c.progress > initialCars.get(c.id)!.progress + 1 ||
+          (arena &&
+            Math.hypot(
+              c.position.x - initialCars.get(c.id)!.position.x,
+              c.position.z - initialCars.get(c.id)!.position.z,
+            ) > 1),
       ),
     );
     const d = drivers[0],
@@ -318,10 +348,19 @@ try {
     report.result = latest.results;
     check('full eight-controller match finishes', latest.results.length === 8);
     check('native four-wheel suspension and chassis rotations remain valid in every snapshot');
-    check(
-      'trailing assistance observed independently of nitro',
-      report.catchUp.playerIds.length > 0,
-    );
+    if (arena) {
+      check('arena never slows leaders or helps the last car', !report.catchUp.playerIds.length);
+      check('five rounds played', latest.round === 5);
+      check(
+        'knockouts name the rival who made them',
+        !!report.events.elimination?.some((e) => e.byId && e.victimId),
+      );
+      check('hazards announced', (report.events.warning?.length ?? 0) > 5);
+    } else
+      check(
+        'trailing assistance observed independently of nitro',
+        report.catchUp.playerIds.length > 0,
+      );
     check('all five weapon types offered', report.weapons.length === 5);
     check('fire events observed', (report.events.shot?.length ?? 0) > 0);
     check('eliminations observed', (report.events.elimination?.length ?? 0) > 0);
@@ -344,7 +383,7 @@ try {
     await until((s) => s.phase === 'countdown');
     check(
       'rematch resets starting score',
-      latest.cars.every((c) => c.score === 5),
+      latest.cars.every((c) => c.score === (arena ? 0 : 5)),
     );
     check('return to lobby', (await cmd(host, 'lobby')).ok);
     await until((s) => s.phase === 'lobby');

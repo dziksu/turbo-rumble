@@ -1,6 +1,12 @@
 # Cinematic menu backgrounds
 
-Created with the built-in OpenAI image generation tool on 2026-10-22. Promotional AI illustrations, not gameplay screenshots. References: screenshots of the game’s orange `race`, lavender `race-future`, and mint `hatchback-sports` cars (Kenney Car Kit, CC0). Three individual image-generation calls. Delivered PNGs converted to WebP at quality 86 without cropping or other visual edits. Original generated PNGs remain in the generation output directory.
+Created with the built-in OpenAI image generation tool on 2026-10-22. Promotional AI illustrations, not gameplay screenshots. References: screenshots of the game’s orange `race`, lavender `race-future`, and mint `hatchback-sports` cars (Kenney Car Kit, CC0). Three individual image-generation calls (desert, forest, volcano). Delivered PNGs converted to WebP at quality 86 without cropping or other visual edits. Original generated PNGs remain in the generation output directory.
+
+## arena.webp
+
+Not AI-generated. Rendered by the game's own engine from real models: `/map-check?map=arena&shot=menu` on the development server (`client/arena-promo.ts`), 3344 × 1882, scaled to 1672 × 941 and saved as WebP. The lobby card `public/assets/maps/arena.webp` is `shot=card` from the same scene.
+
+Everything below describes the three racing backgrounds.
 
 ## desert.webp
 

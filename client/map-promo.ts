@@ -91,7 +91,7 @@ function skyTexture(zenith: string, horizon: string) {
   return texture;
 }
 /** Faceted fire in the low-poly style: a white-hot core, orange lobes and dark smoke on top. */
-function fireball(center: T.Vector3, size: number) {
+export function fireball(center: T.Vector3, size: number) {
   const group = new T.Group();
   group.position.copy(center);
   const lobes = 46;

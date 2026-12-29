@@ -153,10 +153,10 @@ export const ES: Record<Message, string> = {
     'Demasiadas salas. Inténtalo dentro de un minuto.',
   'Nie ma takiego pokoju. Sprawdź kod na ekranie hosta.':
     'No hay ninguna sala con ese código. Míralo en la pantalla grande.',
-  'Wyścig już trwa. Dołącz, gdy host wróci do lobby.':
-    'La carrera ya ha empezado. Podrás entrar cuando vuelvan a la sala de espera.',
+  'Gra już trwa. Dołącz, gdy host wróci do lobby.':
+    'La partida ya ha empezado. Podrás entrar cuando vuelvan a la sala de espera.',
   'Wszystkie 8 miejsc jest zajętych.': 'Los 8 sitios están ocupados.',
-  'Wyścig już trwa.': 'La carrera ya ha empezado.',
+  'Gra już trwa.': 'La partida ya ha empezado.',
   'Ustawienia zmieniasz przed startem.': 'Los ajustes se cambian antes de la salida.',
   'Boty dodajesz w lobby.': 'Los bots se añaden en la sala de espera.',
   'Graczy usuwasz w lobby.': 'Los jugadores se quitan en la sala de espera.',
@@ -204,8 +204,8 @@ export const ES: Record<Message, string> = {
   'Nowy admin': 'Nuevo admin',
   'Nikt inny nie jest teraz połączony.': 'Ahora mismo no hay nadie más con conexión.',
   'Zakończ mecz': 'Terminar la partida',
-  'Przerywa wyścig wszystkim i wracacie do lobby.':
-    'Corta la carrera y todo el mundo vuelve a la sala de espera.',
+  'Przerywa grę wszystkim i wracacie do lobby.':
+    'Corta la partida y todo el mundo vuelve a la sala de espera.',
   'Przekaż pokój: {name}': 'Pasar la sala a {name}',
   'Ty prowadzisz ten pokój': 'Tú diriges esta sala',
   '{name} prowadzi ten pokój': '{name} dirige esta sala',
@@ -214,7 +214,7 @@ export const ES: Record<Message, string> = {
   Zasady: 'Reglas',
   Boty: 'Bots',
   '+ Bot': '+ Bot',
-  'Ustawienia wyścigu': 'Ajustes de carrera',
+  'Ustawienia gry': 'Ajustes de la partida',
   'Mniej okrążeń': 'Menos vueltas',
   'Więcej okrążeń': 'Más vueltas',
   'Niższy próg punktów': 'Menos puntos para ganar',
@@ -276,8 +276,8 @@ export const ES: Record<Message, string> = {
   Odpada: 'Fuera',
   'Kciuki na przyciski': 'Pulgares en los botones',
   Pauza: 'Pausa',
-  'Główny ekran stracił połączenie. Wyścig ruszy, gdy wróci.':
-    'La pantalla principal ha perdido la conexión. La carrera sigue en cuanto vuelva.',
+  'Główny ekran stracił połączenie. Gra ruszy, gdy wróci.':
+    'La pantalla principal ha perdido la conexión. La partida sigue en cuanto vuelva.',
   'Koniec rundy {round}': 'Fin de la ronda {round}',
   'Najwięcej punktów w tej rundzie: {name}.': 'Quien más puntos suma es {name}.',
   'Za chwilę następna runda.': 'La siguiente ronda empieza enseguida.',
@@ -307,8 +307,8 @@ export const ES: Record<Message, string> = {
   'Przejdź na stronę główną': 'Ir a la página de inicio',
   'Nie ma już wolnych miejsc. Możesz oglądać albo wrócić do swojego auta.':
     'No quedan sitios libres. Puedes mirar o volver a tu coche.',
-  'Wyścig już trwa. Możesz oglądać albo wrócić do swojego auta. Nowe osoby dołączą po meczu.':
-    'La carrera ya ha empezado. Puedes mirar o volver a tu coche. Quien llegue nuevo podrá entrar después de la partida.',
+  'Gra już trwa. Możesz oglądać albo wrócić do swojego auta. Nowe osoby dołączą po meczu.':
+    'La partida ya ha empezado. Puedes mirar o volver a tu coche. Quien llegue nuevo podrá entrar cuando termine.',
   'Najpierw wybierzesz nick. Jeśli to twój powrót do pokoju, odzyskasz swoje auto.':
     'Primero eliges un apodo. Si ya estabas en esta sala, recuperas tu coche.',
   'Łączę z pokojem…': 'Conectando con la sala…',
@@ -393,4 +393,46 @@ export const ES: Record<Message, string> = {
   '{date}, online: {online}, w wyścigu: {playing}':
     '{date}, en línea: {online}, en carrera: {playing}',
   'Online: {count}': 'En línea: {count}',
+  'Nieznany tryb gry.': 'Modo de juego desconocido.',
+  'Tryb gry': 'Modo de juego',
+  Wyścig: 'Carrera',
+  'Trzy trasy': 'Tres pistas',
+  Arena: 'Arena',
+  'Ostatnie auto wygrywa': 'Gana el último coche',
+  'Arena · walka do ostatniego auta': 'Arena, gana el último coche',
+  Zrzuć: 'Tira a tus',
+  kumpli: 'amigos de',
+  'z areny': 'la arena',
+  'Ostatnie auto na arenie bierze rundę. Podłoga spada kawałek po kawałku, z góry lecą stemple, a wy macie rakiety.':
+    'El último coche en pie gana la ronda. El suelo se cae a trozos, bajan prensas del techo y todos tenéis cohetes.',
+  Rundy: 'Rondas',
+  'Mniej rund': 'Menos rondas',
+  'Więcej rund': 'Más rondas',
+  '{rounds}, wygrywa najwięcej punktów': '{rounds}, gana quien tenga más puntos',
+  'Start walki': 'Empezar la pelea',
+  'Komplet. Walka rusza za 5 sekund.': 'Ya estáis todos. La pelea empieza en 5 segundos.',
+  'Oglądasz. Walka ruszy, gdy wszyscy gracze będą gotowi.':
+    'Estás mirando. La pelea empieza cuando todos estén listos.',
+  Runda: 'Ronda',
+  'Runda {round} z {total}': 'Ronda {round} de {total}',
+  'Ostatni na arenie wygrywa': 'Gana quien quede en pie',
+  'Zostaje na arenie. Plus 2 punkty.': 'Último coche en pie. Más 2 puntos.',
+  'Nikt nie został na arenie.': 'No ha quedado nadie.',
+  'Uwaga, stempel': 'Cuidado, cae la prensa',
+  'Uwaga, piła': 'Cuidado, sierra',
+  'Uwaga, ramię się kręci': 'Cuidado, brazo giratorio',
+  'Zrzut. Trzy rakiety w skrzyni': 'Caja en camino: tres cohetes dentro',
+  'Zewnętrzny pierścień spada': 'Se cae el anillo exterior',
+  'Uwaga, płyty znikają': 'Cuidado, se caen placas',
+  'Został tylko środek': 'Solo queda el centro',
+  'Podłoga spada za {seconds} s': 'El suelo cae en {seconds} s',
+  eliminuje: 'elimina a',
+  'Punktacja areny': 'Clasificación de la arena',
+  Nokauty: 'Eliminaciones',
+  '{name} cię wyrzuca. Wracasz w następnej rundzie.':
+    '{name} te ha eliminado. Vuelves en la próxima ronda.',
+  'Zostajesz na arenie. Plus 2 punkty.': 'Eres el último en pie. Más 2 puntos.',
+  'Spychaj, strzelaj i nie spadnij.': 'Empuja, dispara y no te caigas.',
+  'Walczycie o rundy na podłodze, która się rozpada. Taranuj rywali, wpychaj ich pod stemple i piły, kopnij w nich beczkę. Punkt za każdy nokaut, dwa dla ostatniego auta.':
+    'Lucháis por rondas sobre un suelo que se desmorona. Embiste a los demás, empújalos bajo prensas y sierras o lánzales un barril. Un punto por eliminación y dos para el último coche.',
 };

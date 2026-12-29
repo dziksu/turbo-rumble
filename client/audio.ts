@@ -26,6 +26,11 @@ export const SOUND_EFFECTS = [
   'smash',
   'smash-rock',
   'impact',
+  'stomp',
+  'saw',
+  'launch',
+  'splash',
+  'supply',
 ] as const;
 export type SoundEffect = (typeof SOUND_EFFECTS)[number];
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
@@ -247,6 +252,37 @@ export function renderEffect(
       hiss(0.12, 0.35, 3200, 700, 0, 'bandpass');
       tone(74, 25, 0.6, 0.34);
       break;
+    case 'stomp':
+      // A steel press: a dead thud, then the plate rings.
+      sample('collisionHeavy', 0.7, 0.62);
+      hiss(0.22, 0.5, 1400, 90);
+      tone(96, 24, 0.42, 0.36);
+      tone(312, 296, 0.55, 0.06, 'triangle', 0.03);
+      tone(467, 451, 0.4, 0.035, 'sine', 0.03);
+      break;
+    case 'saw':
+      // The blade spins up and screams across the floor.
+      longest = 2.2;
+      hiss(1.9, 0.2, 1500, 5200, 0, 'bandpass');
+      tone(140, 780, 1.1, 0.05, 'sawtooth');
+      tone(790, 610, 0.9, 0.045, 'sawtooth', 1);
+      break;
+    case 'launch':
+      tone(150, 760, 0.24, 0.17, 'triangle');
+      tone(300, 1500, 0.2, 0.05, 'square', 0.02);
+      hiss(0.2, 0.18, 700, 4200, 0, 'bandpass');
+      break;
+    case 'splash':
+      hiss(0.9, 0.34, 2600, 180);
+      hiss(1.1, 0.13, 7000, 2600, 0.08, 'highpass');
+      tone(110, 30, 0.5, 0.2);
+      break;
+    case 'supply':
+      [523.25, 783.99, 1046.5, 1567.98].forEach((f, i) =>
+        tone(f, f * 1.02, 0.2, 0.09, 'square', i * 0.05),
+      );
+      hiss(0.3, 0.12, 900, 5000, 0, 'bandpass');
+      break;
   }
   const cleanup = context.createConstantSource();
   cleanup.offset.value = 0;
@@ -413,10 +449,13 @@ export class Sound {
     if (!this.active || !this.context || !this.output) return;
     const now = this.context.currentTime;
     this.recent = this.recent.filter((t) => now - t < 0.12);
-    if (this.recent.length >= 8 && ['collision', 'elimination', 'pickup', 'smash'].includes(effect))
+    if (
+      this.recent.length >= 8 &&
+      ['collision', 'elimination', 'pickup', 'smash', 'launch'].includes(effect)
+    )
       return;
     this.recent.push(now);
-    if (['explosion', 'finish', 'start', 'warning', 'impact'].includes(effect))
+    if (['explosion', 'finish', 'start', 'warning', 'impact', 'stomp'].includes(effect))
       this.musicDuckedUntil = now + 0.7;
     renderEffect(this.context, this.output, effect, now, clamp(intensity, 0, 1), pan, this.samples);
   }

@@ -1,6 +1,6 @@
 # Turbo Rumble
 
-A free party racing game for **2 to 8 people** that runs in the browser. Everyone watches one screen on a TV, projector or computer and steers with a phone. There are three tracks, drifting, five items and a podium at the end of every match. You can also race with a keyboard or add bots. The game is in English, German, Spanish, French and Polish.
+A free party racing game for **2 to 8 people** that runs in the browser. Everyone watches one screen on a TV, projector or computer and steers with a phone. Race on three tracks or fight in the arena, where the last car standing wins. There's drifting, five items and a podium at the end of every match. You can also race with a keyboard or add bots. The game is in English, German, Spanish, French and Polish.
 
 The code was written with **OpenAI Codex** (mostly **GPT-6.1 Sol**) and **Claude Code** (**Claude Opus 5.6**). Benjamin Rast set the requirements, directed the design and playtested the game.
 
@@ -10,9 +10,9 @@ The code was written with **OpenAI Codex** (mostly **GPT-6.1 Sol**) and **Claude
 
 ## Start a game
 
-1. Open the game on the big screen and choose **Create a room**.
+1. Open the game on the big screen and choose **Race** or **Arena**, then **Create a room**.
 2. Scan the QR code with each phone, or type the room code. Phones can be on a different network.
-3. The first person in becomes the room admin and picks the track, laps, points to win and bots.
+3. The first person in becomes the room admin and picks the track or the arena, the rules and the bots.
 4. Everyone taps **I'm ready** and the race starts in five seconds.
 
 | Home page                                                                                  | Room                                                                                          |
@@ -66,6 +66,19 @@ Open **http://localhost:4317**, create a room and scan the QR code with your pho
 | ![Eight cars jumping the river on the forest track](docs/screenshots/race-timber-run.webp) | ![Cars jumping a river of lava with a boulder rolling ahead](docs/screenshots/race-aloha-inferno.webp) |
 | Forest, logs and river jumps                                                               | Hawaii, with lava to clear                                                                             |
 
+### Arena
+
+![Eight cars in the arena with a supply crate landing, live standings and a countdown to the next falling ring](docs/screenshots/arena.webp)
+
+**Crusher Coliseum** has no track. Everyone fights on a floor above molten slag, and the last car standing takes the round.
+
+- Ram a rival and they lose their grip and fly the way you hit them. If they go out within four seconds, the knockout is yours.
+- Presses, saws, a spinning arm and dropping plates always warn you first. Dodge them, or shove someone else in.
+- Drive into a barrel to send it off with a burning fuse. Blue pads throw you into the air and pink bumpers throw you back.
+- A supply crate holds three rockets. In the arena rockets turn slightly towards the car you're aiming at.
+- The floor falls away ring by ring until only the middle is left.
+- A knockout is worth 1 point and the last car standing gets 2. After the chosen number of rounds, 5 by default, the most points win.
+
 ### Scores
 
 | After each round                                                                              | At the end of the match                                                                 |
@@ -77,6 +90,8 @@ Open **http://localhost:4317**, create a room and scan the QR code with your pho
 The [`press`](press/README.md) folder has everything you need to post about Turbo Rumble or add it to a game directory: an icon, a logo, pictures, screenshots and descriptions in five languages. Copy the text as it is or change it, and link to [turborumble.rastwork.pl](https://turborumble.rastwork.pl/).
 
 [![Green car with a rocket on its roof jumping a river, with the Turbo Rumble logo](press/art/cover-1920x1080.jpg)](press/README.md)
+
+The arena has [its own press kit](press/arena/README.md) with pictures, texts and a gameplay clip.
 
 ## Development and hosting
 
@@ -103,6 +118,6 @@ This local command checks the project, records the Conventional Commit, updates 
 
 Original code and documentation: **[PolyForm Noncommercial 1.0.0](LICENSE)**. Free to use, modify and share for noncommercial purposes under the license terms. The license does not grant permission to commercialize the game's code. Keep [NOTICE](NOTICE) when redistributing. This is a source-available project with a commercial-use restriction.
 
-Third-party assets and libraries retain their own licenses; the project's noncommercial restriction does not replace them. Kenney models: **CC0**. Tire-skid recording: **CC BY 3.0**, with attribution required; see the [audio sources](public/assets/audio/SOURCE.md). Cinematic menu backgrounds are AI-generated illustrations, not gameplay screenshots; see their [provenance](public/assets/cinematics/SOURCE.md). Further credits and licenses are available [in the game](https://turborumble.rastwork.pl/credits) and in `public/assets/`.
+Third-party assets and libraries retain their own licenses; the project's noncommercial restriction does not replace them. Kenney models: **CC0**. Tire-skid recording: **CC BY 3.0**, with attribution required; see the [audio sources](public/assets/audio/SOURCE.md). The racing backgrounds in the menu are AI-generated illustrations, not gameplay screenshots, and the arena one is rendered by the game; see their [provenance](public/assets/cinematics/SOURCE.md). Further credits and licenses are available [in the game](https://turborumble.rastwork.pl/credits) and in `public/assets/`.
 
 **Created by:** Benjamin Rast · [GitHub](https://github.com/dziksu) · [rastwork.pl](https://rastwork.pl/)

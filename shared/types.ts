@@ -1,4 +1,5 @@
 import type { BreakableMaterial } from './breakables.ts';
+import type { ArenaState } from './arena-hazards.ts';
 import type { RaceSettings } from './maps.ts';
 export type Weapon = 'boost' | 'rocket' | 'mine' | 'frost' | 'pulse';
 export type Phase = 'lobby' | 'countdown' | 'racing' | 'segment' | 'finished' | 'paused';
@@ -50,6 +51,12 @@ export interface CarState {
   suspension?: number[];
   /** Automatic trailing-car speed bonus (0..0.30), independent of the nitro item. */
   catchUpBonus?: number;
+  /** Shots left when a weapon has more than one. */
+  ammo?: number;
+  /** Arena knockouts in this match and points gained in this round. */
+  kos?: number;
+  roundPoints?: number;
+  flattened?: boolean;
 }
 export interface ProjectileState {
   id: number;
@@ -93,7 +100,12 @@ export interface GameEvent {
     | 'collision'
     | 'warning'
     | 'impact'
-    | 'smash';
+    | 'smash'
+    | 'stomp'
+    | 'saw'
+    | 'launch'
+    | 'splash'
+    | 'supply';
   position: Vec;
   text?: string;
   color?: string;
@@ -103,6 +115,10 @@ export interface GameEvent {
   material?: BreakableMaterial;
   /** Velocity of the car that smashed it. */
   velocity?: Vec;
+  /** Arena eliminations: who went out, who did it and how. */
+  victimId?: string;
+  byId?: string;
+  cause?: string;
 }
 export interface Result {
   id: string;
@@ -136,6 +152,8 @@ export interface Snapshot {
   trackEvents?: TrackEventState[];
   /** Ids of breakable props that are currently smashed. */
   broken?: number[];
+  /** Present only in arena matches. */
+  arena?: ArenaState;
 }
 export interface Session {
   code: string;

@@ -1,4 +1,4 @@
-import { MAPS, type RaceSettings } from './maps.ts';
+import { GAME_MODES, MAPS, type GameMode, type RaceSettings } from './maps.ts';
 import type { Input, ConnectionSession, Snapshot } from './types.ts';
 
 export type HostCommand =
@@ -92,10 +92,13 @@ export function parseSession(value: unknown): ConnectionSession | null {
     return { code: value.code, token: value.token, role: 'player', playerId: value.playerId };
   return null;
 }
+export function parseGameMode(value: unknown): GameMode | null {
+  return GAME_MODES.find((mode) => mode === value) ?? null;
+}
 export function parseHostCommand(value: unknown): HostCommand | null {
   if (!isRecord(value)) return null;
   if (value.action === 'settings' && isRecord(value.settings)) {
-    const { mapId, lapLimit, winningScore } = value.settings;
+    const { mode, mapId, lapLimit, winningScore, rounds } = value.settings;
     if (
       typeof mapId === 'string' &&
       Object.hasOwn(MAPS, mapId) &&
@@ -106,11 +109,20 @@ export function parseHostCommand(value: unknown): HostCommand | null {
       Number.isInteger(winningScore) &&
       typeof winningScore === 'number' &&
       winningScore >= 6 &&
-      winningScore <= 50
+      winningScore <= 50 &&
+      (mode === undefined || parseGameMode(mode)) &&
+      (rounds === undefined ||
+        (typeof rounds === 'number' && Number.isInteger(rounds) && rounds >= 1 && rounds <= 9))
     )
       return {
         action: 'settings',
-        settings: { mapId: mapId as RaceSettings['mapId'], lapLimit, winningScore },
+        settings: {
+          ...(mode === undefined ? {} : { mode: mode as GameMode }),
+          mapId: mapId as RaceSettings['mapId'],
+          lapLimit,
+          winningScore,
+          ...(rounds === undefined ? {} : { rounds }),
+        },
       };
     return null;
   }

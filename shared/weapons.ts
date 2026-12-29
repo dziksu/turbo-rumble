@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Quaternion, Vector3 } from 'three';
 import { applyFrost } from './frost.ts';
-import type { Race } from './simulation.ts';
+import type { Match } from './match.ts';
 import type { Car, Shot } from './entities.ts';
 import { COLORS, type Vec } from './types.ts';
 import {
@@ -13,10 +13,18 @@ import {
   PULSE,
 } from './rules.ts';
 import { bodyYaw, v3 } from './physics-utils.ts';
-export function useWeapon(race: Race, c: Car): void {
+export type BlastKind = 'mine' | 'rocket' | 'barrel';
+const BLAST_REASONS: Record<BlastKind, string> = {
+  mine: 'mina',
+  rocket: 'rakieta',
+  barrel: 'beczka',
+};
+export function useWeapon(race: Match, c: Car): void {
   if (!c.alive || !c.weapon || race.phase !== 'racing') return;
   const kind = c.weapon;
-  c.weapon = null;
+  // Supply drops load several shots; everything else is spent at once.
+  c.ammo = Math.max(0, c.ammo - 1);
+  if (!c.ammo) c.weapon = null;
   const p = c.body.translation(),
     yaw = bodyYaw(c.body),
     forward = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
@@ -40,6 +48,7 @@ export function useWeapon(race: Race, c: Car): void {
         other.body.applyImpulse({ x: delta.x, y: MASS * PULSE.liftSpeed, z: delta.z }, true);
         other.hitUntil = Math.max(other.hitUntil, race.tick + PULSE.hitTicks);
         other.catchUp = 0;
+        race.credit(other.id, c.id);
       }
     }
     race.emit('pulse', p, 'IMPULS', COLORS[c.slot]);
@@ -89,9 +98,9 @@ const EXHAUST_SHAPE = new RAPIER.Capsule(
   NITRO_EXHAUST.radius,
 );
 const EXHAUST_ROTATION = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
-export function updateNitroExhaust(race: Race): void {
+export function updateNitroExhaust(race: Match): void {
   if (race.phase !== 'racing') return;
-  const victims = new Map<string, { car: Car; backward: Vector3 }>();
+  const victims = new Map<string, { car: Car; backward: Vector3; by: string }>();
   for (const source of race.cars.values()) {
     if (
       !source.alive ||
@@ -123,11 +132,11 @@ export function updateNitroExhaust(race: Race): void {
         race.blastBlocked(origin, position)
       )
         continue;
-      victims.set(target.id, { car: target, backward });
+      victims.set(target.id, { car: target, backward, by: source.id });
     }
   }
   // Resolve together so two boosted cars can burn each other on the same physics tick.
-  for (const { car, backward } of victims.values()) {
+  for (const { car, backward, by } of victims.values()) {
     car.wreckUntil = race.tick + 70;
     car.body.setEnabledRotations(true, true, true, true);
     car.body.applyImpulse(
@@ -139,11 +148,11 @@ export function updateNitroExhaust(race: Race): void {
       true,
     );
     car.hitUntil = race.tick + 30;
-    race.eliminate(car.id, 'nitro');
+    race.eliminate(car.id, 'nitro', by);
     race.emit('explosion', car.body.translation(), 'NITRO', '#ffad5b', 'boost', 0.35);
   }
 }
-export function blastBlocked(race: Race, origin: Vector3, target: Vector3): boolean {
+export function blastBlocked(race: Match, origin: Vector3, target: Vector3): boolean {
   const delta = target.clone().sub(origin),
     distance = delta.length();
   return (
@@ -161,10 +170,11 @@ export function blastBlocked(race: Race, origin: Vector3, target: Vector3): bool
   );
 }
 export function blast(
-  race: Race,
+  race: Match,
   position: Vec,
-  kind: 'mine' | 'rocket',
+  kind: BlastKind,
   protectedCarId?: string,
+  by?: string,
 ): void {
   const origin = v3(position),
     radius = 7.5;
@@ -179,13 +189,13 @@ export function blast(
       falloff = 1 - distance / radius;
     delta.y = 0;
     if (delta.lengthSq() < 0.01)
-      delta.copy(race.track.trackAt(car.progress).n).multiplyScalar(car.slot % 2 ? 1 : -1);
+      delta.copy(race.sideways(car)).multiplyScalar(car.slot % 2 ? 1 : -1);
     delta.normalize();
     if (lethal) {
       car.wreckUntil = race.tick + 70;
       car.body.setEnabledRotations(true, true, true, true);
-      race.eliminate(car.id, kind === 'mine' ? 'mina' : 'rakieta');
-    }
+      race.eliminate(car.id, BLAST_REASONS[kind], by);
+    } else if (by) race.credit(car.id, by);
     car.body.applyImpulse(
       {
         x: delta.x * MASS * (3 + 12 * falloff),
@@ -204,42 +214,23 @@ export function blast(
     );
     car.hitUntil = race.tick + 30;
   }
-  for (const o of race.track.OBSTACLES) {
-    const body = race.obstacleBodies.get(o.id);
-    if (!body?.isEnabled()) continue;
-    const delta = v3(body.translation()).sub(origin),
-      distance = delta.length();
-    if (distance >= 9 || race.blastBlocked(origin, v3(body.translation()))) continue;
-    const falloff = 1 - distance / 9;
-    delta.y = 0;
-    delta.normalize();
-    body.applyImpulse(
-      {
-        x: delta.x * o.mass * 19 * falloff,
-        y: o.mass * 6 * falloff,
-        z: delta.z * o.mass * 19 * falloff,
-      },
-      true,
-    );
-    body.applyTorqueImpulse(
-      { x: o.mass * 2 * falloff, y: o.mass * 3 * falloff, z: o.mass * falloff },
-      true,
-    );
-  }
-  race.dynamics.blast(origin);
-  race.emit('explosion', position, undefined, undefined, kind, 1);
+  race.blastProps(origin);
+  race.emit('explosion', position, undefined, undefined, kind === 'barrel' ? undefined : kind, 1);
 }
-function finishProjectile(race: Race, shot: Shot, target?: Car): void {
+function finishProjectile(race: Match, shot: Shot, target?: Car): void {
   if (shot.kind === 'frost') {
-    if (target) applyFrost(target, race.tick);
+    if (target) {
+      applyFrost(target, race.tick);
+      race.credit(target.id, shot.owner);
+    }
     race.emit('frost', shot.position, 'MRÓZ');
   } else {
     // Protection belongs to this rocket, never to the owner's global immunity timer.
-    race.blast(shot.position, 'rocket', shot.owner);
+    race.blast(shot.position, 'rocket', shot.owner, shot.owner);
   }
 }
 
-export function updateShots(race: Race): void {
+export function updateShots(race: Match): void {
   const keep: Shot[] = [];
   for (const shot of race.shots) {
     if (shot.expires <= race.tick || shot.position.y < -8) {
@@ -260,12 +251,13 @@ export function updateShots(race: Race): void {
         if (!car.alive || car.invulnerableUntil > race.tick || car.id === protectedOwner) continue;
         // A small contact tolerance includes surfaces separated by the physics solver.
         if (collider?.contactCollider(car.body.collider(0), 0.03)) {
-          race.blast(shot.position, 'mine', protectedOwner);
+          race.blast(shot.position, 'mine', protectedOwner, shot.owner);
           hit = true;
           break;
         }
       }
     } else {
+      race.guideShot(shot);
       const old = v3(shot.position),
         owner = race.cars.get(shot.owner);
       const range = PROJECTILE_RANGE[shot.kind],

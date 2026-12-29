@@ -152,10 +152,10 @@ export const FR: Record<Message, string> = {
   'Za dużo pokojów. Spróbuj ponownie za minutę.': 'Trop de salles. Réessaie dans une minute.',
   'Nie ma takiego pokoju. Sprawdź kod na ekranie hosta.':
     'Aucune salle n’a ce code. Vérifie-le sur le grand écran.',
-  'Wyścig już trwa. Dołącz, gdy host wróci do lobby.':
-    'La course a déjà commencé. Tu pourras entrer quand tout le monde sera revenu au salon.',
+  'Gra już trwa. Dołącz, gdy host wróci do lobby.':
+    'La partie a déjà commencé. Tu pourras entrer quand tout le monde sera revenu au salon.',
   'Wszystkie 8 miejsc jest zajętych.': 'Les 8 places sont prises.',
-  'Wyścig już trwa.': 'La course a déjà commencé.',
+  'Gra już trwa.': 'La partie a déjà commencé.',
   'Ustawienia zmieniasz przed startem.': 'Les réglages se changent avant le départ.',
   'Boty dodajesz w lobby.': 'Les bots s’ajoutent dans le salon.',
   'Graczy usuwasz w lobby.': 'Les joueurs se retirent dans le salon.',
@@ -204,8 +204,8 @@ export const FR: Record<Message, string> = {
   'Nowy admin': 'Nouvel admin',
   'Nikt inny nie jest teraz połączony.': 'Personne d’autre n’est connecté en ce moment.',
   'Zakończ mecz': 'Arrêter la partie',
-  'Przerywa wyścig wszystkim i wracacie do lobby.':
-    'Arrête la course pour tout le monde et vous ramène au salon.',
+  'Przerywa grę wszystkim i wracacie do lobby.':
+    'Arrête la partie pour tout le monde et vous ramène au salon.',
   'Przekaż pokój: {name}': 'Confier la salle à {name}',
   'Ty prowadzisz ten pokój': 'Tu gères cette salle',
   '{name} prowadzi ten pokój': '{name} gère cette salle',
@@ -214,7 +214,7 @@ export const FR: Record<Message, string> = {
   Zasady: 'Règles',
   Boty: 'Bots',
   '+ Bot': '+ Bot',
-  'Ustawienia wyścigu': 'Réglages de course',
+  'Ustawienia gry': 'Réglages de la partie',
   'Mniej okrążeń': 'Moins de tours',
   'Więcej okrążeń': 'Plus de tours',
   'Niższy próg punktów': 'Moins de points pour gagner',
@@ -276,8 +276,8 @@ export const FR: Record<Message, string> = {
   Odpada: 'Éliminé',
   'Kciuki na przyciski': 'Pouces sur les boutons',
   Pauza: 'Pause',
-  'Główny ekran stracił połączenie. Wyścig ruszy, gdy wróci.':
-    'L’écran principal a perdu la connexion. La course reprend dès son retour.',
+  'Główny ekran stracił połączenie. Gra ruszy, gdy wróci.':
+    'L’écran principal a perdu la connexion. La partie reprend dès son retour.',
   'Koniec rundy {round}': 'Fin de la manche {round}',
   'Najwięcej punktów w tej rundzie: {name}.': 'Le plus de points pour {name}.',
   'Za chwilę następna runda.': 'La manche suivante commence dans un instant.',
@@ -308,8 +308,8 @@ export const FR: Record<Message, string> = {
   'Przejdź na stronę główną': 'Aller à l’accueil',
   'Nie ma już wolnych miejsc. Możesz oglądać albo wrócić do swojego auta.':
     'Toutes les places sont prises. Tu peux regarder ou reprendre ta voiture.',
-  'Wyścig już trwa. Możesz oglądać albo wrócić do swojego auta. Nowe osoby dołączą po meczu.':
-    'La course a déjà commencé. Tu peux regarder ou reprendre ta voiture. Les nouveaux pourront entrer après la partie.',
+  'Gra już trwa. Możesz oglądać albo wrócić do swojego auta. Nowe osoby dołączą po meczu.':
+    'La partie a déjà commencé. Tu peux regarder ou reprendre ta voiture. Les nouveaux pourront entrer à la fin.',
   'Najpierw wybierzesz nick. Jeśli to twój powrót do pokoju, odzyskasz swoje auto.':
     'Tu choisis d’abord un pseudo. Si tu étais déjà dans cette salle, tu retrouves ta voiture.',
   'Łączę z pokojem…': 'Connexion à la salle…',
@@ -395,4 +395,46 @@ export const FR: Record<Message, string> = {
   '{date}, online: {online}, w wyścigu: {playing}':
     '{date}, en ligne\u00a0: {online}, en course\u00a0: {playing}',
   'Online: {count}': 'En ligne\u00a0: {count}',
+  'Nieznany tryb gry.': 'Mode de jeu inconnu.',
+  'Tryb gry': 'Mode de jeu',
+  Wyścig: 'Course',
+  'Trzy trasy': 'Trois pistes',
+  Arena: 'Arène',
+  'Ostatnie auto wygrywa': 'La dernière voiture gagne',
+  'Arena · walka do ostatniego auta': 'Arène, la dernière voiture gagne',
+  Zrzuć: 'Éjecte tes',
+  kumpli: 'amis hors',
+  'z areny': 'de l’arène',
+  'Ostatnie auto na arenie bierze rundę. Podłoga spada kawałek po kawałku, z góry lecą stemple, a wy macie rakiety.':
+    'La dernière voiture debout gagne la manche. Le sol tombe morceau par morceau, des presses s’abattent et vous avez tous des roquettes.',
+  Rundy: 'Manches',
+  'Mniej rund': 'Moins de manches',
+  'Więcej rund': 'Plus de manches',
+  '{rounds}, wygrywa najwięcej punktów': '{rounds}, le plus de points gagne',
+  'Start walki': 'Lancer le combat',
+  'Komplet. Walka rusza za 5 sekund.': 'Tout le monde est là. Le combat commence dans 5 secondes.',
+  'Oglądasz. Walka ruszy, gdy wszyscy gracze będą gotowi.':
+    'Tu regardes. Le combat commence quand tout le monde est prêt.',
+  Runda: 'Manche',
+  'Runda {round} z {total}': 'Manche {round} sur {total}',
+  'Ostatni na arenie wygrywa': 'Le dernier debout gagne',
+  'Zostaje na arenie. Plus 2 punkty.': 'Dernière voiture debout. Plus 2 points.',
+  'Nikt nie został na arenie.': 'Personne n’a tenu.',
+  'Uwaga, stempel': 'Attention, presse',
+  'Uwaga, piła': 'Attention, scie',
+  'Uwaga, ramię się kręci': 'Attention, bras tournant',
+  'Zrzut. Trzy rakiety w skrzyni': 'Largage : trois roquettes dans la caisse',
+  'Zewnętrzny pierścień spada': 'L’anneau extérieur tombe',
+  'Uwaga, płyty znikają': 'Attention, des plaques tombent',
+  'Został tylko środek': 'Il ne reste que le centre',
+  'Podłoga spada za {seconds} s': 'Le sol tombe dans {seconds} s',
+  eliminuje: 'élimine',
+  'Punktacja areny': 'Classement de l’arène',
+  Nokauty: 'Éliminations',
+  '{name} cię wyrzuca. Wracasz w następnej rundzie.':
+    '{name} t’a éliminé. Tu reviens à la prochaine manche.',
+  'Zostajesz na arenie. Plus 2 punkty.': 'Tu es le dernier debout. Plus 2 points.',
+  'Spychaj, strzelaj i nie spadnij.': 'Pousse, tire et ne tombe pas.',
+  'Walczycie o rundy na podłodze, która się rozpada. Taranuj rywali, wpychaj ich pod stemple i piły, kopnij w nich beczkę. Punkt za każdy nokaut, dwa dla ostatniego auta.':
+    'Vous vous battez sur un sol qui s’écroule. Percute les autres, pousse-les sous les presses et les scies ou envoie-leur un baril. Un point par élimination, deux pour la dernière voiture.',
 };

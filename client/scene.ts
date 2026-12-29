@@ -20,12 +20,17 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { type Snapshot, type CarState, type GameEvent } from '../shared/types.ts';
 import { getTrack } from '../shared/track.ts';
-import type { MapId } from '../shared/maps.ts';
+import { isArena } from '../shared/maps.ts';
 import { addBiome, PALETTES } from './biomes.ts';
 import { ImpactShake, RoadEffects } from './race-effects.ts';
 import { DebrisEffects } from './debris.ts';
 import { SetPieces } from './set-pieces.ts';
 import { SceneLighting } from './scene-lighting.ts';
+import { ArenaView } from './arena-view.ts';
+import { ARENA_VIEW } from './arena-camera.ts';
+import { ARENA_STAGE, type Stage, type StageId } from './stage.ts';
+
+const ARENA_SKY = '#0d1626';
 
 const mat = (color: T.ColorRepresentation, roughness = 0.8) =>
   new T.MeshStandardMaterial({ color, roughness });
@@ -53,7 +58,11 @@ export class GameScene {
   track = getTrack();
   trackRoot = new T.Group();
   biomeScenery: ReturnType<typeof addBiome> = null;
-  setPieces!: SetPieces;
+  setPieces: SetPieces | null = null;
+  /** Set only while the arena is shown; the race maps use `track`. */
+  arena: ArenaView | null = null;
+  /** What the camera looks at, for the strength of distant shakes. */
+  private readonly viewTarget = new T.Vector3();
   debris: DebrisEffects;
   /** Smooth race clock between 25 Hz snapshots; stands still while the game is paused. */
   raceTick = 0;
@@ -81,21 +90,27 @@ export class GameScene {
   assetsReady = false;
   cameraProgress = 0;
   view = 'overview';
+  /** The page draws scores over the left side of a wide picture. */
+  scorePanel = false;
   resizeObserver: ResizeObserver;
   onAssetError: (message: string) => void;
   surfaces: T.Mesh[] = [];
   roadEffects: RoadEffects;
   shake = new ImpactShake();
   cameraBase = new T.Vector3();
+  private readonly cameraGoal = new T.Vector3();
+  private cameraBlend = 0;
+  private readonly viewSize = new T.Vector2();
   reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   constructor(
     public container: HTMLElement,
     onAssetError: (message: string) => void = () => {},
-    mapId: MapId = 'desert',
+    stage: StageId = 'desert',
   ) {
     this.onAssetError = onAssetError;
-    this.track = getTrack(mapId);
+    this.track = getTrack(stage === 'arena' ? 'desert' : stage);
     this.scene.add(this.trackRoot);
+    if (stage === 'arena') this.arena = new ArenaView(this.trackRoot);
     this.renderer = new T.WebGLRenderer({
       antialias: true,
       alpha: false,
@@ -108,24 +123,24 @@ export class GameScene {
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.2;
     container.append(this.renderer.domElement);
-    this.scene.background = new T.Color(PALETTES[this.track.id].sky);
-    this.scene.fog = new T.Fog(PALETTES[this.track.id].sky, 145, 370);
+    this.setSky();
     this.lighting = new SceneLighting(this.scene, this.renderer.capabilities.maxTextureSize);
-    this.lighting.setMap(this.track);
+    this.lighting.setStage(this.stage);
     this.camera.position
-      .copy(this.track.OVERVIEW_CENTER)
+      .copy(this.stage.OVERVIEW_CENTER)
       .add(
         new T.Vector3(
-          this.track.OVERVIEW_RADIUS,
-          this.track.OVERVIEW_RADIUS * 1.5,
-          this.track.OVERVIEW_RADIUS,
+          this.stage.OVERVIEW_RADIUS,
+          this.stage.OVERVIEW_RADIUS * 1.5,
+          this.stage.OVERVIEW_RADIUS,
         ),
       );
-    this.camera.lookAt(this.track.OVERVIEW_CENTER);
+    this.camera.lookAt(this.stage.OVERVIEW_CENTER);
     this.cameraBase.copy(this.camera.position);
-    this.buildTrack();
+    this.buildStage();
     this.roadEffects = new RoadEffects(this.scene, this.surfaces);
-    this.debris = new DebrisEffects(this.scene, this.track);
+    this.debris = new DebrisEffects(this.scene, this.stage);
+    this.arena?.attach(this.debris);
     this.ready = Promise.all([
       this.loadAssets(),
       this.loadDecor(this.trackRoot),
@@ -140,6 +155,18 @@ export class GameScene {
     this.resizeObserver.observe(container);
     this.resize();
     this.raf = requestAnimationFrame((t) => this.frame(t));
+  }
+  get stage(): Stage {
+    return this.arena ? ARENA_STAGE : this.track;
+  }
+  private setSky() {
+    const sky = this.arena ? ARENA_SKY : PALETTES[this.track.id].sky;
+    this.scene.background = new T.Color(sky);
+    this.scene.fog = this.arena ? new T.Fog(sky, 120, 330) : new T.Fog(sky, 145, 370);
+  }
+  private buildStage() {
+    if (this.arena) this.surfaces.push(this.arena.floor.surface);
+    else this.buildTrack();
   }
   resize() {
     const w = this.container.clientWidth,
@@ -387,7 +414,7 @@ export class GameScene {
   }
 
   async loadDecor(root: T.Group) {
-    if (this.track.id !== 'desert') return;
+    if (this.stage.id !== 'desert') return;
     const track = this.track;
     await addDesertAssets(
       root,
@@ -396,7 +423,14 @@ export class GameScene {
       () => this.onAssetError('Część dekoracji jest niedostępna.'),
     );
   }
-  textSprite(text: string, color: string, background: string | undefined, width = 3, height = 0.8) {
+  textSprite(
+    text: string,
+    color: string,
+    background: string | undefined,
+    width = 3,
+    height = 0.8,
+    outlined = false,
+  ) {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 128;
@@ -409,7 +443,14 @@ export class GameScene {
     ctx.font = 'bold 58px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 256, 67, 490);
+    if (outlined) {
+      // Bright names need an edge over a floor full of lights and stripes.
+      ctx.strokeStyle = '#0d1826';
+      ctx.lineWidth = 16;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(text, 256, 67, 470);
+    }
+    ctx.fillText(text, 256, 67, outlined ? 470 : 490);
     const texture = new T.CanvasTexture(canvas);
     texture.colorSpace = T.SRGBColorSpace;
     const sprite = new T.Sprite(
@@ -466,7 +507,14 @@ export class GameScene {
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = -0.48;
-    const label = this.textSprite(`${car.slot + 1}  ${car.name}`, car.color, undefined, 4.1, 1.03);
+    const label = this.textSprite(
+      `${car.slot + 1}  ${car.name}`,
+      car.color,
+      undefined,
+      4.1,
+      1.03,
+      !!this.arena,
+    );
     label.position.y = 3.7;
     group.add(model, ring, label);
     group.position.copy(car.position);
@@ -492,23 +540,28 @@ export class GameScene {
     this.cars.set(car.id, vis);
     return vis;
   }
-  setMap(id: MapId) {
-    if (id === this.track.id) return;
+  setStage(id: StageId) {
+    if (id === this.stage.id) return;
     this.roadEffects.destroy();
     this.scene.remove(this.trackRoot);
-    this.setPieces.dispose();
+    this.setPieces?.dispose();
+    this.setPieces = null;
+    this.biomeScenery = null;
+    this.arena?.clear();
+    this.arena = null;
     disposeResources([this.trackRoot], this.models);
     this.trackRoot = new T.Group();
     this.scene.add(this.trackRoot);
-    this.track = getTrack(id);
+    if (id === 'arena') this.arena = new ArenaView(this.trackRoot);
+    else this.track = getTrack(id);
     this.surfaces = [];
     this.obstacles.clear();
-    this.buildTrack();
+    this.buildStage();
     this.roadEffects = new RoadEffects(this.scene, this.surfaces);
-    this.debris.setTrack(this.track);
-    this.scene.background = new T.Color(PALETTES[id].sky);
-    this.scene.fog = new T.Fog(PALETTES[id].sky, 145, 370);
-    this.lighting.setMap(this.track);
+    this.debris.setStage(this.stage);
+    this.arena?.attach(this.debris);
+    this.setSky();
+    this.lighting.setStage(this.stage);
     this.cameraProgress = 0;
     this.shake.clear();
     void this.loadDecor(this.trackRoot).then(() => {
@@ -516,7 +569,7 @@ export class GameScene {
     });
   }
   setState(snapshot: Snapshot) {
-    this.setMap(snapshot.settings?.mapId ?? 'desert');
+    this.setStage(isArena(snapshot.settings) ? 'arena' : (snapshot.settings?.mapId ?? 'desert'));
     const previous = this.snapshot;
     if (previous && (snapshot.tick < previous.tick || snapshot.code !== previous.code)) {
       this.lastEvent = 0;
@@ -532,8 +585,15 @@ export class GameScene {
       this.debris.clear();
       this.shake.clear();
     }
+    // Arena rounds start from the air on a repaired floor, without another countdown.
+    if (this.arena && previous?.phase === 'segment' && snapshot.phase === 'racing') {
+      this.roadEffects.clear();
+      this.debris.clear();
+      this.arena.clear();
+    }
     this.snapshot = snapshot;
-    this.setPieces.setState(snapshot.trackEvents ?? [], snapshot.broken ?? []);
+    this.arena?.setState(snapshot);
+    this.setPieces?.setState(snapshot.trackEvents ?? [], snapshot.broken ?? []);
     if (!this.assetsReady) return;
     for (const c of snapshot.cars) {
       const v = this.cars.get(c.id) ?? this.carVisual(c);
@@ -541,8 +601,10 @@ export class GameScene {
       v.equipment.setState(c);
       v.exhaust.visible = c.alive && c.boosted && ['racing', 'paused'].includes(snapshot.phase);
       v.appearance.setFrozen(c.alive && c.frozen);
-      v.appearance.setWrecked(!c.alive && !!c.wrecked);
-      v.group.visible = c.alive || !!c.wrecked || snapshot.phase === 'lobby';
+      // A car that dropped off the floor is whole until the slag gets it.
+      const falling = !!this.arena && c.position.y < -1;
+      v.appearance.setWrecked(!c.alive && !!c.wrecked && !falling && !c.flattened);
+      v.group.visible = c.alive || !!c.wrecked || !!c.flattened || snapshot.phase === 'lobby';
       v.ring.visible = c.alive;
       v.label.visible = c.alive;
     }
@@ -593,6 +655,7 @@ export class GameScene {
       }
   }
   burst(event: GameEvent) {
+    if (this.arena?.event(event, this.snapshot!, this.debris, this.shake)) return;
     if (['shot', 'round', 'finish', 'warning'].includes(event.type)) return;
     if (event.type === 'smash' || event.type === 'impact') {
       this.breakage(event);
@@ -620,9 +683,7 @@ export class GameScene {
       this.roadEffects.addScorch(event.position, event.id);
       this.debris.burst(event.position, 'metal', event.strength === 1 ? 14 : 9, 8);
       this.debris.cloud(event.position, '#4a4442', 9, 4);
-      const target = this.track.cameraPose(
-        this.snapshot?.cameraProgress ?? this.cameraProgress,
-      ).target;
+      const target = this.viewTarget;
       this.shake.trigger(
         event.strength ?? 1,
         Math.hypot(event.position.x - target.x, event.position.z - target.z),
@@ -653,9 +714,7 @@ export class GameScene {
   private breakage(event: GameEvent) {
     const strength = event.strength ?? 0.5,
       material = event.material ?? 'wood';
-    const target = this.track.cameraPose(
-      this.snapshot?.cameraProgress ?? this.cameraProgress,
-    ).target;
+    const target = this.viewTarget;
     const distance = Math.hypot(event.position.x - target.x, event.position.z - target.z);
     if (event.type === 'smash') {
       this.debris.burst(
@@ -669,7 +728,7 @@ export class GameScene {
       return;
     }
     this.shake.trigger(strength, distance);
-    const site = this.setPieces.siteAt(event.position);
+    const site = this.setPieces?.siteAt(event.position);
     if (site?.motion !== 'topple') {
       this.debris.burst(event.position, material, 12, 7);
       this.debris.cloud(event.position, material === 'lava' ? '#7b5a50' : '#d0a883', 9, 5);
@@ -696,7 +755,7 @@ export class GameScene {
       this.snapshot ? this.snapshot.tick / 50 : this.ambient,
       this.reducedMotion.matches,
     );
-    if (!this.snapshot)
+    if (!this.snapshot && !this.arena)
       for (const hazard of this.track.biome?.hazards ?? []) {
         const visual = this.obstacles.get(hazard.id),
           pose = movingHazardPose(hazard, this.ambient * 50);
@@ -713,7 +772,19 @@ export class GameScene {
           ? target
           : Math.max(target - 3, Math.min(target + 3, this.raceTick));
     }
-    this.setPieces.update(this.raceTick, this.reducedMotion.matches);
+    this.setPieces?.update(this.raceTick, this.reducedMotion.matches);
+    this.arena?.update(
+      this.snapshot?.phase === 'paused' ? 0 : dt,
+      this.raceTick,
+      this.reducedMotion.matches,
+      this.snapshot?.phase === 'racing',
+      this.cameraBlend,
+      this.debris,
+      this.roadEffects,
+    );
+    const racing =
+      this.snapshot &&
+      ['racing', 'segment', 'countdown', 'paused', 'finished'].includes(this.snapshot.phase);
     for (const v of this.cars.values()) {
       const c = v.last,
         target = new T.Vector3(c.position.x, c.position.y, c.position.z),
@@ -734,7 +805,15 @@ export class GameScene {
       }
       if (v.ring.material instanceof T.MeshBasicMaterial)
         v.ring.material.opacity = c.invulnerable ? 0.35 + Math.sin(time / 65) * 0.25 : 0.8;
-      v.model.scale.setScalar(1);
+      if (c.flattened) v.model.scale.set(1.35, 0.14, 1.25);
+      else v.model.scale.setScalar(this.arena ? 1.12 : 1);
+      if (this.arena) {
+        // The arena camera moves away with the fight; names and rings stay readable.
+        const zoom = racing ? Math.max(1, Math.min(2.3, this.arena.camera.distance / 34)) : 1;
+        v.label.scale.set(5.3 * zoom, 1.33 * zoom, 1);
+        v.label.position.y = 2.3 + zoom * 1.1;
+        v.ring.scale.setScalar(0.85 + zoom * 0.15);
+      }
       const active = this.snapshot?.phase === 'racing' && c.alive && !c.finishPlace;
       const paused = this.snapshot?.phase === 'paused';
       const steer = c.alive && (active || paused) ? (c.steering ?? 0) : 0;
@@ -810,11 +889,8 @@ export class GameScene {
         (m.material as T.MeshBasicMaterial).opacity = 1 - a;
       });
     }
-    const racing =
-      this.snapshot &&
-      ['racing', 'segment', 'countdown', 'paused', 'finished'].includes(this.snapshot.phase);
-    let shadowRadius = this.track.OVERVIEW_RADIUS + 70;
-    this.shadowFocus.copy(this.track.OVERVIEW_CENTER);
+    let shadowRadius = this.stage.OVERVIEW_RADIUS + (this.arena ? 6 : 70);
+    this.shadowFocus.copy(this.stage.OVERVIEW_CENTER);
     if (this.inspectionPose) {
       if (this.inspectionPose.position.distanceTo(this.inspectionPose.target) < 120) {
         this.shadowFocus.copy(this.inspectionPose.target);
@@ -823,6 +899,26 @@ export class GameScene {
       this.cameraBase.copy(this.inspectionPose.position);
       this.camera.position.copy(this.cameraBase);
       this.camera.lookAt(this.inspectionPose.target);
+    } else if (this.arena && racing) {
+      this.arena.follow(
+        [...this.cars.values()].map(({ last, group }) => ({
+          id: last.id,
+          alive: last.alive,
+          x: group.position.x,
+          z: group.position.z,
+        })),
+        dt,
+        this.camera.fov,
+        this.camera.aspect,
+        this.scorePanel && ['countdown', 'racing', 'paused'].includes(this.snapshot!.phase),
+      );
+      this.arena.camera.position(this.cameraGoal);
+      // Joins the lobby orbit to the match view in one sweep, then sticks to it.
+      this.cameraBlend = Math.min(1, this.cameraBlend + dt * 0.55);
+      this.cameraBase.lerp(this.cameraGoal, this.cameraBlend ** 2);
+      this.camera.position.copy(this.cameraBase);
+      this.viewTarget.lerp(this.arena.camera.target, this.cameraBlend ** 2);
+      this.camera.lookAt(this.viewTarget);
     } else if (racing) {
       if (this.scene.fog instanceof T.Fog) {
         this.scene.fog.near = 145;
@@ -832,28 +928,31 @@ export class GameScene {
         (this.snapshot!.cameraProgress - this.cameraProgress) * (1 - Math.exp(-dt * 8));
       const pose = this.track.cameraPose(this.cameraProgress);
       this.shadowFocus.copy(pose.target);
+      this.viewTarget.copy(pose.target);
       shadowRadius = 120 * Math.max(1, this.camera.aspect / 2);
       this.cameraBase.lerp(pose.position, 1 - Math.exp(-dt * 6));
       this.camera.position.copy(this.cameraBase);
       this.camera.lookAt(pose.target);
     } else {
-      if (this.scene.fog instanceof T.Fog) {
-        this.scene.fog.near = this.track.OVERVIEW_RADIUS * 2.2;
-        this.scene.fog.far = this.track.OVERVIEW_RADIUS * 4;
+      this.cameraBlend = 0;
+      this.viewTarget.copy(this.stage.OVERVIEW_CENTER);
+      if (!this.arena && this.scene.fog instanceof T.Fog) {
+        this.scene.fog.near = this.stage.OVERVIEW_RADIUS * 2.2;
+        this.scene.fog.far = this.stage.OVERVIEW_RADIUS * 4;
       }
       const angle = this.ambient * 0.035 + 0.5;
-      const pos = this.track.OVERVIEW_CENTER.clone().add(
+      const pos = this.stage.OVERVIEW_CENTER.clone().add(
         new T.Vector3(
-          Math.sin(angle) * this.track.OVERVIEW_RADIUS * 1.65,
-          this.track.OVERVIEW_RADIUS * 1.5,
-          Math.cos(angle) * this.track.OVERVIEW_RADIUS * 1.65,
+          Math.sin(angle) * this.stage.OVERVIEW_RADIUS * 1.65,
+          this.stage.OVERVIEW_RADIUS * 1.5,
+          Math.cos(angle) * this.stage.OVERVIEW_RADIUS * 1.65,
         ),
       );
       this.cameraBase.lerp(pos, 1 - Math.exp(-dt * 1.5));
       this.camera.position.copy(this.cameraBase);
-      this.camera.lookAt(this.track.OVERVIEW_CENTER);
+      this.camera.lookAt(this.stage.OVERVIEW_CENTER);
     }
-    if (this.track.id !== 'desert' && this.scene.fog instanceof T.Fog) {
+    if (!this.arena && this.track.id !== 'desert' && this.scene.fog instanceof T.Fog) {
       const close =
         racing ||
         (this.inspectionPose &&
@@ -881,10 +980,16 @@ export class GameScene {
       this.shadowFocus,
       !this.reducedMotion.matches && !!(racing || this.inspectionPose),
     );
+    // Slides the picture sideways, so the fight is centred in the free part beside the scores.
+    const shift = this.arena && racing ? this.arena.camera.panel * ARENA_VIEW.panel : 0,
+      { x: width, y: height } = this.renderer.getSize(this.viewSize);
+    if (shift > 0.001)
+      this.camera.setViewOffset(width, height, (-width * shift) / 2, 0, width, height);
+    else if (this.camera.view?.enabled) this.camera.clearViewOffset();
     this.lighting.update(
       this.shadowFocus,
       shadowRadius,
-      this.cars.size > 0 || this.track.id !== 'desert',
+      this.cars.size > 0 || this.stage.id !== 'desert',
     );
     this.renderer.render(this.scene, this.camera);
     this.raf = requestAnimationFrame((t) => this.frame(t));
@@ -896,7 +1001,7 @@ export class GameScene {
     this.resizeObserver.disconnect();
     this.roadEffects.destroy();
     this.debris.destroy();
-    this.setPieces.dispose();
+    this.setPieces?.dispose();
     this.shake.clear();
     for (const car of this.cars.values()) car.appearance.dispose();
     disposeResources([this.scene, ...this.models], this.weaponModels.roots);

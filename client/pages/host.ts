@@ -18,6 +18,8 @@ import { displaySize, resultsPodium } from '../results.ts';
 import { icon } from '../icons.ts';
 import { roomAdmin } from '../room-admin.ts';
 import { roomSettings } from '../room-settings.ts';
+import { arenaHud } from '../arena-hud.ts';
+import { isArena } from '../../shared/maps.ts';
 import QRCode from 'qrcode';
 import { roomLinks } from '../core/room-links.ts';
 import { app, $, header, toast } from '../core/dom.ts';
@@ -26,6 +28,7 @@ import { connectGame, createInput, type GameSocket } from '../core/network.ts';
 import { getScene } from '../core/scene.ts';
 import { Sound } from '../audio.ts';
 import type { GameScene } from '../scene.ts';
+import type { StageId } from '../stage.ts';
 import type { TrackEventKind } from '../../shared/track-events.ts';
 import {
   type CarState,
@@ -41,6 +44,7 @@ let scene: GameScene | null = null,
   hostSocket: GameSocket | null = null,
   keyboardId: string | null = null,
   keyboardController: GameSocket | null = null;
+let updateArena: ((state: Snapshot) => void) | null = null;
 let updateSettings: ((state: Snapshot) => void) | null = null;
 let updateAdmin: ((state: Snapshot) => void) | null = null;
 async function hostCommand(
@@ -95,6 +99,8 @@ export async function hostPage(code: string, watch = false) {
         <ol class="standings" id="standings"></ol>
         <p class="lap-banner" id="lap-value"></p>
         <p class="event-alert" id="event-alert" role="status" hidden></p>
+        <ul class="ko-feed" id="ko-feed" aria-label="Nokauty" hidden></ul>
+        <p class="arena-call" id="arena-call" role="status" hidden><b></b><span></span></p>
         <p class="hud-chip hud-round" id="round-number"></p>
         <p class="hud-chip hud-keys" id="keyboard-hint" hidden></p>
         <p class="hud-chip hud-room">Pokój <b>${code}</b></p>
@@ -138,6 +144,7 @@ export async function hostPage(code: string, watch = false) {
       `<div class="host-actions"><span id="host-connection" class="connection">Łączenie…</span><span id="host-admin"></span><a class="button room-share" id="share-room" href="/room/${code}" target="_blank" rel="noopener">${watch ? 'Zagraj też' : 'Udostępnij'}</a><button class="button square" id="sound-toggle"></button><button class="button square" id="screen-awake" type="button"></button><button class="button square" id="fullscreen" aria-label="Pełny ekran">${icon('full')}</button></div>`,
     )}
   </div>`;
+  updateArena = arenaHud(app);
   mountLanguageSwitch(app);
   mountScreenAwake($<HTMLButtonElement>('#screen-awake'));
   $('#results').addEventListener('cancel', (event) => {
@@ -199,13 +206,24 @@ export async function hostPage(code: string, watch = false) {
     if (spectator) location.replace('/room/' + code);
     else toast(e.message);
   });
+  // The first state says which place to build; without one, start with the default track.
+  const firstStage = new Promise<StageId | undefined>((resolve) => {
+    socket.once('state', ({ settings }: Snapshot) =>
+      resolve(isArena(settings) ? 'arena' : settings?.mapId),
+    );
+    setTimeout(() => resolve(undefined), 2500);
+  });
   socket.on('state', (state: Snapshot) => {
     current = state;
     scene?.setState(state);
     renderHost(state);
   });
   try {
-    const s = (scene = await getScene($('#game-world')));
+    const s = (scene = await getScene($('#game-world'), firstStage));
+    const wide = matchMedia('(min-width: 900px) and (min-aspect-ratio: 1/1)');
+    const panel = () => (s.scorePanel = wide.matches);
+    wide.addEventListener('change', panel);
+    panel();
     if (current) s.setState(current);
     $('#loading').hidden = true;
     renderHost(current);
@@ -245,7 +263,10 @@ function renderHost(state: Snapshot | null) {
   const lobby = state.phase === 'lobby';
   const summaryPending = waitingForSummary(state);
   $('#lobby-panel').hidden = !lobby;
-  $('#race-hud').hidden = !['racing', 'countdown'].includes(state.phase);
+  const arena = isArena(state.settings);
+  $('.host-shell').dataset.mode = arena ? 'arena' : 'race';
+  $('#race-hud').hidden =
+    !['racing', 'countdown'].includes(state.phase) && !(arena && summaryPending);
   const resultDialog = $<HTMLDialogElement>('#results');
   if ((state.phase !== 'finished' || summaryPending) && resultDialog.open) resultDialog.close();
   $('.host-shell').dataset.phase = summaryPending ? 'racing' : state.phase;
@@ -259,7 +280,8 @@ function renderHost(state: Snapshot | null) {
     roundChanges = new Map(
       state.cars
         .filter((c) => previousScores.has(c.id))
-        .map((c) => [c.id, c.score - previousScores.get(c.id)!]),
+        // Arena points arrive during the round, so the server keeps the round's own count.
+        .map((c) => [c.id, c.roundPoints ?? c.score - previousScores.get(c.id)!]),
     );
   }
   previousScores = new Map(state.cars.map((c) => [c.id, c.score]));
@@ -276,6 +298,9 @@ function renderHost(state: Snapshot | null) {
       : t('Nikogo tu jeszcze nie ma');
     if (readyCount.textContent !== readyText) readyCount.textContent = readyText;
     renderSeats(state);
+    const start = arena ? t('Start walki') : t('Start wyścigu');
+    const startLabel = $('#start-race span');
+    if (startLabel.textContent !== start) startLabel.textContent = start;
     $<HTMLButtonElement>('#start-race').disabled =
       !state.canStart || !scene || !$('#loading').hidden;
     const help = lobbyHelp(state);
@@ -290,7 +315,8 @@ function renderHost(state: Snapshot | null) {
       : t('+ Klawiatura');
   }
   renderHud(state, rankedCars);
-  renderAlert(state);
+  if (!arena) renderAlert(state);
+  updateArena?.(state);
   const center = $('#host-center');
   center.hidden = !['countdown', 'segment', 'paused'].includes(state.phase) || summaryPending;
   renderCenter(center, state, rankedCars);
@@ -312,11 +338,16 @@ function numberBadge(car: Pick<CarState, 'slot' | 'color'>) {
   return badge;
 }
 function lobbyHelp(state: Snapshot) {
-  if (state.canStart)
-    return state.cars.some((car) => !car.bot)
-      ? t('Komplet. Wyścig rusza za 5 sekund.')
-      : t('Zeskanuj kod telefonem, żeby dołączyć do botów.');
-  if (spectator) return t('Oglądasz. Wyścig ruszy, gdy wszyscy gracze będą gotowi.');
+  const arena = isArena(state.settings);
+  if (state.canStart) {
+    if (!state.cars.some((car) => !car.bot))
+      return t('Zeskanuj kod telefonem, żeby dołączyć do botów.');
+    return arena ? t('Komplet. Walka rusza za 5 sekund.') : t('Komplet. Wyścig rusza za 5 sekund.');
+  }
+  if (spectator)
+    return arena
+      ? t('Oglądasz. Walka ruszy, gdy wszyscy gracze będą gotowi.')
+      : t('Oglądasz. Wyścig ruszy, gdy wszyscy gracze będą gotowi.');
   if (!state.cars.length)
     return t('Zeskanuj kod telefonem albo dodaj bota, żeby mieć z kim jechać.');
   if (state.cars.length === 1) return t('Potrzebny jest jeszcze jeden gracz. Bot też się liczy.');
@@ -380,7 +411,7 @@ function alertText(kind: TrackEventKind) {
 }
 function renderAlert(state: Snapshot) {
   const alert = $('#event-alert');
-  const kind = state.phase === 'racing' ? (scene?.setPieces.warning(state.tick) ?? null) : null;
+  const kind = state.phase === 'racing' ? (scene?.setPieces?.warning(state.tick) ?? null) : null;
   const text = kind ? alertText(kind) : '';
   if (alert.textContent !== text) alert.textContent = text;
   alert.hidden = !kind;
@@ -389,20 +420,32 @@ let hudSignature = '',
   centerSignature = '';
 function renderHud(state: Snapshot, ranked: CarState[]) {
   // Snapshots arrive 25 times a second; touch the DOM only when something visible changed.
+  const arena = state.arena;
   const signature = [getLanguage(), state.lap, state.lapLimit, state.round, keyboardId ?? '']
-    .concat(ranked.map((c) => [c.id, c.name, c.score, c.alive, c.weapon, c.finishPlace].join(':')))
+    .concat(arena ? 'arena' : 'race')
+    .concat(
+      ranked.map((c) =>
+        [c.id, c.name, c.score, c.alive, c.weapon, c.ammo, c.finishPlace].join(':'),
+      ),
+    )
     .join('|');
   if (signature === hudSignature) return;
   hudSignature = signature;
-  const lap = element('b', '', String(state.lap));
-  $('#lap-value').replaceChildren(t('Okrążenie'), lap, t('z {total}', { total: state.lapLimit }));
-  $('#round-number').textContent = t('Runda {round}', { round: state.round });
+  $('#lap-value').replaceChildren(
+    arena ? t('Runda') : t('Okrążenie'),
+    element('b', '', String(arena ? state.round : state.lap)),
+    t('z {total}', { total: arena ? arena.rounds : state.lapLimit }),
+  );
+  if (!arena) {
+    $('#round-number').hidden = false;
+    $('#round-number').textContent = t('Runda {round}', { round: state.round });
+  }
   $('#keyboard-hint').hidden = !keyboardId;
   $('#keyboard-hint').textContent = t(
     'A i D skręcają, spacja używa przedmiotu, strzałka w dół hamuje',
   );
   const standings = $('#standings');
-  standings.setAttribute('aria-label', t('Punktacja wyścigu'));
+  standings.setAttribute('aria-label', arena ? t('Punktacja areny') : t('Punktacja wyścigu'));
   standings.replaceChildren(
     ...ranked.map((car, index) => {
       const row = element('li', 'standing' + (car.alive ? '' : ' out'));
@@ -422,6 +465,10 @@ function renderHud(state: Snapshot, ranked: CarState[]) {
         item.classList.add('item-badge');
         item.style.setProperty('--weapon', weapon.color);
         item.setAttribute('aria-label', weapon.name);
+        if ((car.ammo ?? 1) > 1) {
+          item.append(element('small', 'ammo', String(car.ammo)));
+          item.setAttribute('aria-label', `${weapon.name} ×${car.ammo}`);
+        }
       } else item.setAttribute('aria-label', t('Brak przedmiotu'));
       row.append(
         element('span', 'rank', String(index + 1)),
@@ -454,7 +501,7 @@ function renderCenter(center: HTMLElement, state: Snapshot, ranked: CarState[]) 
   if (state.phase === 'paused')
     center.append(
       element('h1', '', t('Pauza')),
-      element('p', '', t('Główny ekran stracił połączenie. Wyścig ruszy, gdy wróci.')),
+      element('p', '', t('Główny ekran stracił połączenie. Gra ruszy, gdy wróci.')),
     );
   if (state.phase === 'segment') {
     const best = Math.max(0, ...roundChanges.values());

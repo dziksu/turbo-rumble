@@ -100,6 +100,7 @@ function softTexture(soot: boolean) {
 interface Scorch {
   meshes: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[];
   age: number;
+  position: Vec;
 }
 interface Trail {
   points: (T.Vector3 | null)[];
@@ -172,8 +173,20 @@ export class RoadEffects {
       this.scene.add(mesh);
       meshes.push(mesh);
     }
-    if (meshes.length) this.scorches.push({ meshes, age: 0 });
+    if (meshes.length) this.scorches.push({ meshes, age: 0, position: { ...position } });
     while (this.scorches.length > 48) this.removeScorch(this.scorches.shift()!);
+  }
+  /** Marks fall with the floor they were made on. */
+  removeWhere(gone: (position: Vec) => boolean) {
+    for (let i = this.scorches.length - 1; i >= 0; i--)
+      if (gone(this.scorches[i].position)) this.removeScorch(this.scorches.splice(i, 1)[0]);
+    const at = new T.Vector3();
+    this.segments.forEach((segment, i) => {
+      if (!segment || !gone(at.setFromMatrixPosition(segment.matrix))) return;
+      this.skids.setMatrixAt(i, new T.Matrix4().makeScale(0, 0, 0));
+      this.segments[i] = undefined;
+      this.skids.instanceMatrix.needsUpdate = true;
+    });
   }
   private removeScorch(mark: Scorch) {
     for (const mesh of mark.meshes) {

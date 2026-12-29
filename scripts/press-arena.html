@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Turbo Rumble arena press art source</title>
+    <!-- Open with #cover (1920 × 1080), #square (1080 × 1080), #story (1080 × 1920) or #link (1200 × 630).
+         The pictures come from /map-check?map=arena&shot=card and shot=tall. -->
+    <style>
+      @font-face {
+        font-family: Bungee;
+        src: url('/node_modules/@fontsource/bungee/files/bungee-latin-400-normal.woff2')
+          format('woff2');
+      }
+      @font-face {
+        font-family: Space;
+        src: url('/node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2')
+          format('woff2');
+        font-weight: 700;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #172536;
+      }
+      section {
+        display: none;
+        position: relative;
+        overflow: hidden;
+        background: #fff;
+        color: #172536;
+        font: 700 40px/1.3 Space;
+      }
+      section:target {
+        display: block;
+      }
+      .art {
+        position: absolute;
+        max-width: none;
+      }
+      .copy {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        background: #ffc34a;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.5em;
+      }
+      .brand svg {
+        width: 2.1em;
+        border-radius: 0.48em;
+        background: #172536;
+        fill: #ffc34a;
+      }
+      .brand img {
+        height: 1.9em;
+      }
+      .new {
+        padding: 0.3em 0.7em;
+        border-radius: 0.45em;
+        background: #d92f16;
+        color: #fff;
+        line-height: 1.2;
+      }
+      h1 {
+        margin: 0;
+        font: 400 100px/1.02 Bungee;
+        white-space: nowrap;
+      }
+      p {
+        margin: 0;
+      }
+      .address {
+        padding: 0.5em 0.85em;
+        border-radius: 0.5em;
+        background: #172536;
+        color: #fff;
+        line-height: 1.2;
+      }
+      #cover {
+        width: 1920px;
+        height: 1080px;
+      }
+      #cover .art {
+        right: -130px;
+        height: 1080px;
+        clip-path: polygon(660px 0, 100% 0, 100% 100%, 440px 100%);
+      }
+      #cover .copy {
+        inset: 0 auto 0 0;
+        width: 850px;
+        padding: 72px 0 72px 84px;
+        clip-path: polygon(0 0, 100% 0, calc(100% - 220px) 100%, 0 100%);
+      }
+      #cover .brand {
+        font-size: 48px;
+      }
+      #cover .new {
+        margin-top: 92px;
+      }
+      #cover h1 {
+        margin: 26px 0 34px;
+        font-size: 108px;
+      }
+      #cover p {
+        width: 560px;
+      }
+      #cover .address {
+        margin-top: auto;
+        font-size: 36px;
+      }
+      #square {
+        width: 1080px;
+        height: 1080px;
+      }
+      #square .art {
+        height: 700px;
+        right: -40px;
+        top: 0;
+      }
+      #square .copy {
+        inset: 560px 0 0;
+        padding: 138px 60px 0;
+        clip-path: polygon(0 110px, 100% 0, 100% 100%, 0 100%);
+      }
+      #square h1 {
+        font-size: 92px;
+      }
+      #square p {
+        margin-top: 20px;
+        font-size: 34px;
+      }
+      #square .new {
+        position: absolute;
+        right: 60px;
+        top: 74px;
+        font-size: 34px;
+      }
+      #square > .brand {
+        position: absolute;
+        left: 44px;
+        top: 40px;
+        padding: 16px 26px 16px 16px;
+        border-radius: 28px;
+        background: #ffc34a;
+        font-size: 36px;
+      }
+      #story {
+        width: 1080px;
+        height: 1920px;
+      }
+      #story .art {
+        width: 1080px;
+        top: 0;
+        left: 0;
+      }
+      #story .copy {
+        inset: 1010px 0 0;
+        padding: 180px 72px 96px;
+        clip-path: polygon(0 150px, 100% 0, 100% 100%, 0 100%);
+      }
+      #story h1 {
+        margin: 26px 0 28px;
+        font-size: 122px;
+      }
+      #story > .brand {
+        position: absolute;
+        left: 60px;
+        top: 130px;
+        padding: 20px 32px 20px 20px;
+        border-radius: 34px;
+        background: #ffc34a;
+        font-size: 46px;
+      }
+      #story .address {
+        margin-top: auto;
+        font-size: 42px;
+      }
+      #link {
+        width: 1200px;
+        height: 630px;
+        font-size: 27px;
+      }
+      #link .art {
+        right: -70px;
+        height: 630px;
+        clip-path: polygon(410px 0, 100% 0, 100% 100%, 284px 100%);
+      }
+      #link .copy {
+        inset: 0 auto 0 0;
+        width: 612px;
+        padding: 44px 0 44px 56px;
+        clip-path: polygon(0 0, 100% 0, calc(100% - 126px) 100%, 0 100%);
+      }
+      #link .brand {
+        font-size: 30px;
+      }
+      #link .new {
+        margin-top: 38px;
+        font-size: 25px;
+      }
+      #link h1 {
+        margin: 14px 0 18px;
+        font-size: 76px;
+      }
+      #link .address {
+        margin-top: auto;
+        font-size: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <template id="brand">
+      <svg viewBox="0 0 64 64"><path d="M39 6 16 35h15l-6 23 26-32H35z" /></svg>
+      <img src="/brand-wordmark.svg" alt="Turbo Rumble" />
+    </template>
+    <section id="cover">
+      <img class="art" src="/press/arena/art/arena-action.jpg" alt="" />
+      <div class="copy">
+        <div class="brand"></div>
+        <span class="new">New: arena mode</span>
+        <h1>Last car<br />standing</h1>
+        <p>2 to 8 players on one screen.<br />Steer with your phones.</p>
+        <span class="address">turborumble.rastwork.pl</span>
+      </div>
+    </section>
+    <section id="square">
+      <img class="art" src="/press/arena/art/arena-action.jpg" alt="" />
+      <div class="brand"></div>
+      <div class="copy">
+        <span class="new">New: arena mode</span>
+        <h1>Last car<br />standing</h1>
+        <p>2 to 8 players on one screen. Steer with your phones.</p>
+      </div>
+    </section>
+    <section id="story">
+      <img class="art" src="/press/arena/art/arena-action-tall.jpg" alt="" />
+      <div class="brand"></div>
+      <div class="copy">
+        <span class="new">New: arena mode</span>
+        <h1>Last car<br />standing</h1>
+        <p>2 to 8 players on one screen.<br />Steer with your phones.</p>
+        <span class="address">turborumble.rastwork.pl</span>
+      </div>
+    </section>
+    <section id="link">
+      <img class="art" src="/press/arena/art/arena-action.jpg" alt="" />
+      <div class="copy">
+        <div class="brand"></div>
+        <span class="new">New: arena mode</span>
+        <h1>Last car<br />standing</h1>
+        <p>2 to 8 players on one screen.<br />Steer with your phones.</p>
+        <span class="address">turborumble.rastwork.pl</span>
+      </div>
+    </section>
+    <script>
+      for (const brand of document.querySelectorAll('.brand'))
+        brand.append(document.querySelector('#brand').content.cloneNode(true));
+    </script>
+  </body>
+</html>

@@ -24,7 +24,7 @@ export function roomAdmin(container: HTMLElement, socket: GameSocket, identity: 
         }
         <p class="admin-empty" id="admin-empty">Nikt inny nie jest teraz połączony.</p>
         <button class="button cta ink centered" id="transfer-admin" type="button"></button>
-        <div class="admin-end"><div><h3>Zakończ mecz</h3><p>Przerywa wyścig wszystkim i wracacie do lobby.</p></div>
+        <div class="admin-end"><div><h3>Zakończ mecz</h3><p>Przerywa grę wszystkim i wracacie do lobby.</p></div>
         <button class="button cta danger centered" id="admin-lobby" type="button">Zakończ mecz</button></div>
       </div>
     </dialog>`;

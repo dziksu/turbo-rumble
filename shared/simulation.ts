@@ -3,22 +3,17 @@ import { BIOME_GROUND_Y } from './biome-layout.ts';
 import { CORRAL_FENCE_HEIGHT } from './desert-layout.ts';
 import { movingHazardPose } from './biome-layout.ts';
 import * as weapons from './weapons.ts';
-import type { Car, Driver, Shot } from './entities.ts';
+import type { Car } from './entities.ts';
 import { bodyYaw, clamp, v3 } from './physics-utils.ts';
-import { isInput } from './protocol.ts';
+import { Match } from './match.ts';
 import {
   PHYSICS_STEP_SECONDS as DT,
-  CAR_MASS as MASS,
-  CONTACT_PREDICTION_METRES,
   VEHICLE_RIDE_HEIGHT,
-  MAX_PLAYERS,
   STARTING_SCORE,
   COUNTDOWN_TICKS,
   SUMMARY_DELAY_TICKS,
   ROUND_SUMMARY_TICKS,
   FINAL_RESULTS_TICKS,
-  STALE_INPUT_TICKS,
-  DISCONNECTED_PLAYER_TICKS,
   PHYSICS_HZ,
   PICKUP_RADIUS,
   PICKUP_RESPAWN_TICKS,
@@ -26,70 +21,29 @@ import {
 } from './rules.ts';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Vector3, Quaternion } from 'three';
-import {
-  COLORS,
-  type CarState,
-  type GameEvent,
-  type Phase,
-  type Result,
-  type Snapshot,
-  type Vec,
-  type Weapon,
-} from './types.ts';
+import { COLORS, type Snapshot } from './types.ts';
 import { getTrack, type Track } from './track.ts';
 import { DEFAULT_SETTINGS, type RaceSettings } from './maps.ts';
-import { DRIVING, drivingControl } from './driving.ts';
-import { VehiclePhysics } from './vehicle.ts';
-import { CATCH_UP, updateCatchUp } from './catch-up.ts';
+import { updateCatchUp } from './catch-up.ts';
 import { TrackDynamics } from './track-dynamics.ts';
-const WEAPON_LIST: Weapon[] = ['boost', 'rocket', 'mine', 'frost', 'pulse'];
 const PICKUP_SHAPE = new RAPIER.Ball(PICKUP_RADIUS);
 const IDENTITY_ROTATION = { x: 0, y: 0, z: 0, w: 1 };
-let initPromise: Promise<void> | undefined;
-export const initPhysics = () => (initPromise ??= RAPIER.init());
+export { initPhysics } from './match.ts';
 
-export class Race {
-  world: RAPIER.World;
-  cars = new Map<string, Car>();
-  private readonly carBodies = new Set<number>();
-  shots: Shot[] = [];
+export class Race extends Match {
   obstacleBodies = new Map<number, RAPIER.RigidBody>();
   movingHazards = new Map<number, RAPIER.RigidBody>();
   hazardTick = 0;
   pickupUntil: number[];
   track: Track;
-  adminId: string | null = null;
-  phase: Phase = 'lobby';
-  tick = 0;
-  phaseUntil = 0;
-  summaryAt = 0;
-  roundStart = 0;
-  round = 0;
   cameraProgress = 0;
-  results: Result[] = [];
-  events: GameEvent[] = [];
-  message = 'Wskakuj do gry';
-  seed: number;
-  nextEntity = 1;
-  nextEvent = 1;
   raceStart = 0;
-  deaths: string[][] = [];
   private finishOrder: string[] = [];
-  pendingDeaths = new Map<string, string>();
-  previousPhase: Phase = 'racing';
-  lastCollision = new Map<string, number>();
   readonly dynamics: TrackDynamics;
-  constructor(
-    seed = 12345,
-    public settings: RaceSettings = { ...DEFAULT_SETTINGS },
-  ) {
-    this.settings = { ...settings };
+  constructor(seed = 12345, settings: RaceSettings = { ...DEFAULT_SETTINGS }) {
+    super(seed, settings);
     this.track = getTrack(settings.mapId);
     this.pickupUntil = Array(72).fill(0);
-    this.seed = seed;
-    this.world = new RAPIER.World({ x: 0, y: -30, z: 0 });
-    this.world.timestep = DT;
-    this.world.integrationParameters.normalizedPredictionDistance = CONTACT_PREDICTION_METRES;
     const road = this.track.roadGeometry(this.track.ROAD_WIDTH + 0.65);
     this.world.createCollider(
       RAPIER.ColliderDesc.trimesh(
@@ -293,144 +247,53 @@ export class Race {
         Math.max(1, this.track.TRACK_LENGTH / RACE_TIMEOUT_REFERENCE_METRES),
     );
   }
-  random() {
-    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
-    return this.seed / 4294967296;
+  protected seatPose(slot: number) {
+    const a = this.track.trackAt(-4 - Math.floor(slot / 4) * 5),
+      p = a.p.clone().addScaledVector(a.n, ((slot % 4) - 1.5) * 2.7);
+    p.y = VEHICLE_RIDE_HEIGHT;
+    return { position: p, yaw: a.yaw };
   }
-  addDriver(d: Driver) {
-    if (this.cars.size >= MAX_PLAYERS) throw new Error('Pokój jest pełny.');
-    const a = this.track.trackAt(-4 - Math.floor(d.slot / 4) * 5),
-      p = a.p.clone().addScaledVector(a.n, ((d.slot % 4) - 1.5) * 2.7);
-    const body = this.world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(p.x, VEHICLE_RIDE_HEIGHT, p.z)
-        .setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), a.yaw))
-        .setLinearDamping(DRIVING.linearDamping)
-        .setAngularDamping(1.6)
-        .setCcdEnabled(true)
-        .setCanSleep(false),
-    );
-    this.world.createCollider(
-      RAPIER.ColliderDesc.cuboid(0.79, 0.52, 1.52)
-        .setMassProperties(
-          MASS,
-          { x: 0, y: -0.25, z: 0 },
-          { x: 260, y: 220, z: 180 },
-          IDENTITY_ROTATION,
-        )
-        .setFriction(0.12)
-        .setRestitution(0.08),
-      body,
-    );
-    this.carBodies.add(body.handle);
-    const car: Car = {
-      ...d,
-      body,
-      vehicle: new VehiclePhysics(this.world, body, this.carBodies),
-      score: STARTING_SCORE,
-      alive: true,
-      progress: 0,
-      weapon: null,
-      boostUntil: 0,
-      frostUntil: 0,
-      frostSpeed: null,
-      invulnerableUntil: 0,
-      outsideTicks: 0,
-      lastInputTick: -999,
-      input: { seq: -1, left: false, right: false, actionSeq: 0 },
-      usedAction: 0,
-      hitUntil: 0,
-      wreckUntil: 0,
-      steering: 0,
-      drift: 0,
-      grounded: false,
-      reverseHold: 0,
-      reversing: false,
-      catchUp: 0,
-    };
-    this.cars.set(d.id, car);
-    return car;
+  protected override hasFinished(id: string) {
+    return this.finishOrder.includes(id);
   }
-  removeDriver(id: string) {
-    const c = this.cars.get(id);
-    if (c) {
-      c.vehicle.dispose();
-      this.carBodies.delete(c.body.handle);
-      this.world.removeRigidBody(c.body);
-      this.cars.delete(id);
-      this.pendingDeaths.delete(id);
-      this.finishOrder = this.finishOrder.filter((driver) => driver !== id);
-      this.deaths = this.deaths
-        .map((group) => group.filter((driver) => driver !== id))
-        .filter((group) => group.length);
-      this.lastCollision.delete(id);
+  protected override finishPlace(id: string) {
+    return this.finishOrder.indexOf(id) + 1;
+  }
+  sideways(car: Car) {
+    return this.track.trackAt(car.progress).n;
+  }
+  override removeDriver(id: string) {
+    super.removeDriver(id);
+    this.finishOrder = this.finishOrder.filter((driver) => driver !== id);
+  }
+  /** Loose barrels, crates and breakable props around an explosion. */
+  blastProps(origin: Vector3) {
+    for (const o of this.track.OBSTACLES) {
+      const body = this.obstacleBodies.get(o.id);
+      if (!body?.isEnabled()) continue;
+      const delta = v3(body.translation()).sub(origin),
+        distance = delta.length();
+      if (distance >= 9 || this.blastBlocked(origin, v3(body.translation()))) continue;
+      const falloff = 1 - distance / 9;
+      delta.y = 0;
+      delta.normalize();
+      body.applyImpulse(
+        {
+          x: delta.x * o.mass * 19 * falloff,
+          y: o.mass * 6 * falloff,
+          z: delta.z * o.mass * 19 * falloff,
+        },
+        true,
+      );
+      body.applyTorqueImpulse(
+        { x: o.mass * 2 * falloff, y: o.mass * 3 * falloff, z: o.mass * falloff },
+        true,
+      );
     }
-  }
-  setConnected(id: string, connected: boolean) {
-    const c = this.cars.get(id);
-    if (c) {
-      c.connected = connected;
-      if (!connected) {
-        c.input = { ...c.input, left: false, right: false };
-        c.catchUp = 0;
-        c.reverseHold = 0;
-        c.reversing = false;
-      }
-    }
-  }
-  input(id: string, input: unknown) {
-    const c = this.cars.get(id);
-    if (!c || !isInput(input) || input.seq <= c.input.seq || input.actionSeq < c.input.actionSeq)
-      return false;
-    c.input = { ...input };
-    c.lastInputTick = this.tick;
-    return true;
-  }
-  resetInput(id: string) {
-    const c = this.cars.get(id);
-    if (c) {
-      c.input = { seq: -1, left: false, right: false, actionSeq: 0 };
-      c.usedAction = 0;
-      c.reverseHold = 0;
-      c.reversing = false;
-      c.lastInputTick = -999;
-    }
-  }
-  emit(
-    type: GameEvent['type'],
-    position: Vec,
-    text?: string,
-    color?: string,
-    weapon?: Weapon,
-    strength?: number,
-  ): GameEvent {
-    const event: GameEvent = {
-      id: this.nextEvent++,
-      tick: this.tick,
-      type,
-      position: { ...position },
-      text,
-      color,
-      weapon,
-      strength,
-    };
-    this.events.push(event);
-    if (this.events.length > 120) this.events.shift();
-    return event;
-  }
-  /** Pickups and supply crates share one draw. A loaded car keeps what it has. */
-  grantWeapon(car: Car, position: Vec) {
-    if (car.weapon || this.pendingDeaths.has(car.id) || this.finishOrder.includes(car.id))
-      return false;
-    car.weapon = WEAPON_LIST[Math.floor(this.random() * WEAPON_LIST.length)];
-    this.emit('pickup', position, undefined, COLORS[car.slot], car.weapon);
-    return true;
+    this.dynamics.blast(origin);
   }
   start() {
-    if (this.cars.size < 2)
-      throw new Error('Potrzeba co najmniej 2 graczy. Dodaj znajomego lub bota.');
-    if ([...this.cars.values()].some((c) => !c.bot && (!c.connected || !c.ready)))
-      throw new Error('Poczekaj, aż gracze będą gotowi.');
+    this.requireReady();
     this.results = [];
     this.summaryAt = 0;
     this.round = 1;
@@ -456,43 +319,12 @@ export class Race {
     const offset = Math.floor(c.slot / 4) * 5 + 5,
       a = this.track.trackAt(s - offset),
       p = a.p.clone().addScaledVector(a.n, ((c.slot % 4) - 1.5) * 2.7);
-    c.body.setEnabled(true);
-    c.body.setEnabledRotations(true, true, true, true);
-    c.body.setTranslation(
+    this.resetCar(
+      c,
       { x: p.x, y: this.track.surfaceHeight(p) + VEHICLE_RIDE_HEIGHT, z: p.z },
-      true,
+      a.yaw,
     );
-    c.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-    c.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    c.wreckUntil = 0;
-    c.body.setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), a.yaw), true);
-    c.body.resetForces(true);
     c.progress = s - offset;
-    c.alive = true;
-    c.weapon = null;
-    c.outsideTicks = 0;
-    c.boostUntil = 0;
-    c.frostUntil = 0;
-    c.frostSpeed = null;
-    c.invulnerableUntil = this.tick + 65;
-    c.hitUntil = 0;
-    c.usedAction = c.input.actionSeq;
-    c.steering = 0;
-    c.drift = 0;
-    c.grounded = false;
-    c.reverseHold = 0;
-    c.reversing = false;
-    c.catchUp = 0;
-    c.vehicle.reset();
-  }
-  pause() {
-    if (this.phase !== 'paused' && this.phase !== 'lobby' && this.phase !== 'finished') {
-      this.previousPhase = this.phase;
-      this.phase = 'paused';
-    }
-  }
-  resume() {
-    if (this.phase === 'paused') this.phase = this.previousPhase;
   }
   lobby() {
     this.phase = 'lobby';
@@ -505,16 +337,6 @@ export class Race {
       this.place(c, 0);
     }
     this.cameraProgress = 0;
-  }
-  removeShot(shot: Shot) {
-    if (shot.body) {
-      this.world.removeRigidBody(shot.body);
-      shot.body = undefined;
-    }
-  }
-  clearShots() {
-    for (const shot of this.shots) this.removeShot(shot);
-    this.shots = [];
   }
   resetObstacles() {
     this.hazardTick = 0;
@@ -609,15 +431,6 @@ export class Race {
     }
     return origin + 48;
   }
-  freezeSurvivors() {
-    for (const c of this.cars.values())
-      if (c.alive) {
-        c.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-        c.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-        c.body.resetForces(true);
-        c.body.setEnabled(false);
-      }
-  }
   settleBodies() {
     for (const c of this.cars.values())
       if (!c.alive && c.wreckUntil && this.tick >= c.wreckUntil) {
@@ -631,14 +444,6 @@ export class Race {
         shot.position = { ...shot.body.translation() };
         shot.rotation = { ...shot.body.rotation() };
       }
-  }
-  eliminate(id: string, reason: string) {
-    const c = this.cars.get(id);
-    if (c?.alive && !this.finishOrder.includes(id) && !this.pendingDeaths.has(id))
-      this.pendingDeaths.set(id, reason);
-  }
-  useWeapon(c: Car): void {
-    if (!this.finishOrder.includes(c.id)) weapons.useWeapon(this, c);
   }
   step() {
     if (this.phase === 'paused') return;
@@ -699,27 +504,16 @@ export class Race {
       if (!c.alive || this.finishOrder.includes(c.id)) continue;
       const pos = c.body.translation(),
         a = this.track.trackAt(c.progress);
-      let left = false,
-        right = false,
-        fire = false;
-      if (c.bot) {
-        fire =
-          !!c.weapon &&
+      const controls = this.readControls(
+        c,
+        !!c.weapon &&
           (c.weapon === 'boost' ||
             [...this.cars.values()].some(
               (o) => o.id !== c.id && o.alive && v3(o.body.translation()).distanceTo(v3(pos)) < 20,
-            ));
-      } else if (this.tick - c.lastInputTick <= STALE_INPUT_TICKS && c.connected) {
-        left = c.input.left;
-        right = c.input.right;
-        fire = c.input.actionSeq > c.usedAction;
-      }
-      c.usedAction = c.input.actionSeq;
-      if (fire) this.useWeapon(c);
-      if (!c.connected && !c.bot && this.tick - c.lastInputTick > DISCONNECTED_PLAYER_TICKS) {
-        this.eliminate(c.id, 'utrata połączenia');
-        continue;
-      }
+            )),
+      );
+      if (!controls) continue;
+      const { left, right } = controls;
       const brake = left && right,
         vel = c.body.linvel(),
         yaw = bodyYaw(c.body);
@@ -737,36 +531,7 @@ export class Race {
         const wantedYaw = Math.atan2(destination.x - pos.x, destination.z - pos.z);
         turn = clamp(Math.atan2(Math.sin(wantedYaw - yaw), Math.cos(wantedYaw - yaw)) * 2.5, -1, 1);
       }
-      const frozen = c.frostUntil > this.tick,
-        boost = c.boostUntil > this.tick,
-        hit = c.hitUntil > this.tick;
-      if (!frozen) c.frostSpeed = null;
-      else c.frostSpeed ??= speedForward;
-      const eligible =
-        (c.connected || c.bot) && forward.dot(a.t) > 0.5 && !brake && !boost && !frozen && !hit;
-      if (!eligible) c.catchUp = 0;
-      const drive = drivingControl(
-        speedForward,
-        c,
-        {
-          speed: Math.hypot(vel.x, vel.z),
-          turn,
-          brake,
-          boost,
-          frozen,
-          frozenSpeed: c.frostSpeed ?? undefined,
-          hit,
-        },
-        DT,
-        c.catchUp,
-      );
-      c.reverseHold = drive.reverseHold;
-      c.reversing = drive.reversing;
-      c.steering = drive.steering;
-      c.drift = c.bot ? 0 : drive.drift;
-      c.body.resetForces(true);
-      c.vehicle.update({ ...drive, drift: c.drift, frozen, hit });
-      c.grounded = c.vehicle.contacts > 0;
+      const eligible = this.drive(c, turn, brake, (c.connected || c.bot) && forward.dot(a.t) > 0.5);
       c.catchUp = updateCatchUp(c.catchUp, leaderProgress - c.progress, eligible && c.grounded, DT);
     }
     this.dynamics.beforeStep(leaderProgress);
@@ -782,13 +547,7 @@ export class Race {
         const p = c.body.translation(),
           previousProgress = c.progress,
           pr = this.track.projectOnTrack(p, c.progress);
-        const before = beforeStep.get(c.id)!,
-          velocity = c.body.linvel(),
-          impact = Math.hypot(velocity.x - before.x, velocity.z - before.z);
-        if (impact > 3 && (this.lastCollision.get(c.id) ?? -100) < this.tick - 10) {
-          this.lastCollision.set(c.id, this.tick);
-          this.emit('collision', p, undefined, '#ffd27b', undefined, clamp(impact / 10, 0.25, 1));
-        }
+        this.reportImpact(c, beforeStep.get(c.id)!);
         if (Math.abs(pr.delta) < 3.5 && pr.distance < this.track.trackAt(pr.s).width + 12)
           c.progress += pr.delta;
         if (c.progress >= finishLine)
@@ -838,24 +597,7 @@ export class Race {
     this.updateShots();
     this.dynamics.afterStep(true);
     weapons.updateNitroExhaust(this);
-    if (this.pendingDeaths.size) {
-      const group: string[] = [];
-      for (const [id, reason] of this.pendingDeaths) {
-        const c = this.cars.get(id);
-        if (c?.alive) {
-          c.alive = false;
-          c.catchUp = 0;
-          c.reverseHold = 0;
-          c.reversing = false;
-          c.body.resetForces(true);
-          if (c.wreckUntil <= this.tick) c.body.setEnabled(false);
-          group.push(id);
-          this.emit('elimination', c.body.translation(), `${c.name} · ${reason}`, COLORS[c.slot]);
-        }
-      }
-      if (group.length) this.deaths.push(group);
-      this.pendingDeaths.clear();
-    }
+    this.resolveDeaths();
     const alive = [...this.cars.values()].filter((c) => c.alive);
     const duel = alive.length === 2;
     if (duel || this.finishOrder.length) {
@@ -889,15 +631,6 @@ export class Race {
       (this.tick - this.roundStart >= 1000 || this.tick - this.raceStart >= this.maximumRaceTicks);
     if (alive.length <= 1 || timedOut || lapFinish)
       this.endSegment(lapFinish || (!duel && this.tick - this.raceStart >= this.maximumRaceTicks));
-  }
-  blastBlocked(origin: Vector3, target: Vector3): boolean {
-    return weapons.blastBlocked(this, origin, target);
-  }
-  blast(position: Vec, kind: 'mine' | 'rocket', protectedCarId?: string): void {
-    weapons.blast(this, position, kind, protectedCarId);
-  }
-  updateShots(): void {
-    weapons.updateShots(this);
   }
   endSegment(forceFinish = false) {
     const alive = [...this.cars.values()]
@@ -961,43 +694,7 @@ export class Race {
     this.emit('finish', this.track.trackAt(this.cameraProgress).p, this.message);
   }
   snapshot(code: string): Snapshot {
-    const cars: CarState[] = [...this.cars.values()].map((c) => {
-      const p = c.body.translation(),
-        v = c.body.linvel(),
-        q = c.body.rotation();
-      return {
-        id: c.id,
-        name: c.name,
-        color: COLORS[c.slot],
-        slot: c.slot,
-        bot: c.bot,
-        connected: c.connected,
-        ready: c.ready,
-        alive: c.alive,
-        finishPlace: this.finishOrder.indexOf(c.id) + 1,
-        score: c.score,
-        wins: c.wins,
-        weapon: c.weapon,
-        progress: c.progress,
-        position: { x: p.x, y: p.y, z: p.z },
-        rotation: { ...q },
-        wrecked: !c.alive && c.wreckUntil > this.tick,
-        yaw: Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)),
-        speed: Math.hypot(v.x, v.z),
-        steering: c.steering,
-        drift: c.drift,
-        grounded: c.grounded,
-        suspension: [...c.vehicle.suspension],
-        slip: Math.atan2(
-          v.x * Math.cos(bodyYaw(c.body)) - v.z * Math.sin(bodyYaw(c.body)),
-          Math.max(0.1, v.x * Math.sin(bodyYaw(c.body)) + v.z * Math.cos(bodyYaw(c.body))),
-        ),
-        frozen: c.alive && c.frostUntil > this.tick,
-        boosted: c.boostUntil > this.tick && c.frostUntil <= this.tick,
-        catchUpBonus: this.phase === 'racing' ? c.catchUp * CATCH_UP.maxSpeedBonus : 0,
-        invulnerable: c.invulnerableUntil > this.tick,
-      };
-    });
+    const cars = [...this.cars.values()].map((c) => this.carState(c));
     const obstacles = [...this.obstacleBodies, ...this.movingHazards].map(([id, body]) => ({
       id,
       position: { ...body.translation() },
@@ -1033,9 +730,5 @@ export class Race {
       message: this.message,
       canStart: cars.length >= 2 && cars.every((c) => c.bot || (c.connected && c.ready)),
     };
-  }
-  dispose() {
-    for (const c of this.cars.values()) c.vehicle.dispose();
-    this.world.free();
   }
 }

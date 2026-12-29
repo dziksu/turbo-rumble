@@ -65,6 +65,7 @@ export function controller(session: Session) {
     finished = false,
     kicked = false,
     hasConnected = false,
+    knockedBy = '',
     shownWeapon: string | undefined;
   const pointers = new Map<number, 'left' | 'right'>();
   const sync = () => {
@@ -202,7 +203,14 @@ export function controller(session: Session) {
         place === 1 ? t('1. miejsce') : t('2. miejsce'),
         place === 1 ? t('Jesteś na mecie. Czekamy na drugie auto.') : t('Jesteś na mecie.'),
       ];
-    if (dead) return ['red', t('Bum'), t('Odpadasz. Wracasz w następnej rundzie.')];
+    if (dead)
+      return [
+        'red',
+        t('Bum'),
+        knockedBy
+          ? t('{name} cię wyrzuca. Wracasz w następnej rundzie.', { name: knockedBy })
+          : t('Odpadasz. Wracasz w następnej rundzie.'),
+      ];
     if (state.phase === 'segment' && !waitingForSummary(state))
       return ['plain', t('Koniec rundy {round}', { round: state.round }), t('Za chwilę następna.')];
     return null;
@@ -258,27 +266,36 @@ export function controller(session: Session) {
     readyButton.querySelector('span')!.textContent = ready
       ? t('Dotknij, żeby cofnąć')
       : t('Dotknij, kiedy chcesz ruszać');
-    $('#pad-phase').textContent = t('Okrążenie {lap} z {total}, runda {round}', {
-      lap: state.lap,
-      total: state.lapLimit,
-      round: state.round,
-    });
+    $('#pad-phase').textContent = state.arena
+      ? t('Runda {round} z {total}', { round: state.round, total: state.arena.rounds })
+      : t('Okrążenie {lap} z {total}, runda {round}', {
+          lap: state.lap,
+          total: state.lapLimit,
+          round: state.round,
+        });
     const status = inLobby
       ? lobbyStatus(state)
       : summaryPending
-        ? t('Koniec rundy {round}', { round: state.round })
+        ? state.arena && car.alive
+          ? t('Zostajesz na arenie. Plus 2 punkty.')
+          : t('Koniec rundy {round}', { round: state.round })
         : frozen
           ? t('Zamrożenie. Przez chwilę nie skręcisz.')
           : car.weapon
-            ? t('Przytrzymaj zakręt, żeby driftować. Obie strzałki hamują.')
+            ? state.arena
+              ? t('Spychaj, strzelaj i nie spadnij.')
+              : t('Przytrzymaj zakręt, żeby driftować. Obie strzałki hamują.')
             : t('Przejedź przez złoty kryształ, żeby dostać przedmiot.');
     if ($('#pad-status-text').textContent !== status) $('#pad-status-text').textContent = status;
-    const weaponKey = `${getLanguage()}:${car.weapon ?? ''}`;
+    const ammo = car.ammo ?? 1,
+      weaponKey = `${getLanguage()}:${car.weapon ?? ''}:${ammo}`;
     if (shownWeapon !== weaponKey) {
       shownWeapon = weaponKey;
       const weapon = car.weapon ? weaponText(car.weapon) : null;
       $('#weapon-icon').innerHTML = car.weapon ? icon(car.weapon) : '';
-      $('#weapon-name').textContent = weapon?.name ?? t('Jeszcze nic');
+      $('#weapon-name').textContent = weapon
+        ? weapon.name + (ammo > 1 ? ` ×${ammo}` : '')
+        : t('Jeszcze nic');
       $('#fire-control').style.setProperty('--weapon', weapon?.color ?? '#fff');
       $('#fire-control').classList.toggle('empty', !weapon);
       $('#fire-control').setAttribute(
@@ -289,6 +306,8 @@ export function controller(session: Session) {
     const nowDead = !car.alive && (state.phase === 'racing' || summaryPending);
     if (nowDead && !dead) {
       reset();
+      const by = state.events.filter((event) => event.victimId === car.id).at(-1)?.byId;
+      knockedBy = state.cars.find((other) => other.id === by)?.name ?? '';
       navigator.vibrate?.([100, 60, 100]);
     }
     dead = nowDead;

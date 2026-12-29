@@ -1,6 +1,5 @@
 import * as T from 'three';
-import type { MapId } from '../shared/maps.ts';
-import type { Track } from '../shared/track.ts';
+import type { Stage, StageId } from './stage.ts';
 
 // Ambient fill keeps car undersides readable; hemisphere fill preserves sky/ground contrast.
 const PROFILES = {
@@ -28,7 +27,16 @@ const PROFILES = {
     sun: '#ffe6b6',
     power: 2.8,
   },
-} satisfies Record<MapId, object>;
+  // Floodlit night: cool light from above, warm bounce from the slag below.
+  arena: {
+    ambient: '#a9b8e6',
+    sky: '#c3d3ff',
+    ground: '#ff8748',
+    fill: 1.55,
+    sun: '#fff1dc',
+    power: 2.5,
+  },
+} satisfies Record<StageId, object>;
 
 /** One native PCF shadow pass, shared by the overview and moving race camera. */
 export class SceneLighting {
@@ -52,7 +60,7 @@ export class SceneLighting {
     scene.add(this.ambient, this.hemisphere, this.sun, this.sun.target);
   }
 
-  setMap(track: Track) {
+  setStage(track: Stage) {
     const profile = PROFILES[track.id];
     this.ambient.color.set(profile.ambient);
     this.hemisphere.color.set(profile.sky);

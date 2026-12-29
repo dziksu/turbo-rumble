@@ -7,7 +7,15 @@ import {
   translateMessage,
 } from './i18n.ts';
 import { icon } from './icons.ts';
-import { MAPS, DEFAULT_SETTINGS, type MapId, type RaceSettings } from '../shared/maps.ts';
+import {
+  ARENA,
+  DEFAULT_SETTINGS,
+  MAPS,
+  arenaRounds,
+  isArena,
+  type MapId,
+  type RaceSettings,
+} from '../shared/maps.ts';
 import type { Snapshot } from '../shared/types.ts';
 import type { HostCommand } from '../shared/protocol.ts';
 import type { GameSocket } from './core/network.ts';
@@ -15,11 +23,13 @@ import { controllerLobbyMode } from './race-presentation.ts';
 import { toast } from './core/dom.ts';
 
 type SettingsIdentity = { host: true } | { spectator: true } | { playerId: string };
-type Rule = 'lapLimit' | 'winningScore';
-const LIMITS = { lapLimit: [1, 9], winningScore: [6, 50] } as const;
+type Rule = 'lapLimit' | 'winningScore' | 'rounds';
+const LIMITS = { lapLimit: [1, 9], winningScore: [6, 50], rounds: [1, 9] } as const;
 /** Several taps on a stepper become one saved change. */
 const SAVE_DELAY = 400;
 
+const option = (id: string, name: string, subtitle: string, badge = '') =>
+  `<button type="button" class="map-option" data-map="${id}" aria-pressed="false"><span class="map-picture"><img src="/assets/maps/${id}.webp" alt="" width="1280" height="720" decoding="async" />${badge && `<em class="mode-badge">${badge}</em>`}</span><span><b>${name}</b><small>${subtitle}</small></span></button>`;
 const stepper = (rule: Rule, id: string, label: string, less: string, more: string) => `
   <div class="stepper" data-rule="${rule}">
     <label for="${id}">${label}</label>
@@ -37,14 +47,12 @@ export function roomSettings(
   const inline = !('playerId' in identity);
   const maps = `<div class="map-options" role="group" aria-label="Trasa">
     ${Object.entries(MAPS)
-      .map(
-        ([id, map]) =>
-          `<button type="button" class="map-option" data-map="${id}" aria-pressed="false"><img src="/assets/maps/${id}.webp" alt="" width="1280" height="720" decoding="async" /><span><b>${map.name}</b><small>${map.subtitle}</small></span></button>`,
-      )
-      .join('')}</div>`;
+      .map(([id, map]) => option(id, map.name, map.subtitle))
+      .join('')}${option('arena', ARENA.name, ARENA.subtitle, 'Arena')}</div>`;
   const rules = `<div class="setup-rules">
     ${stepper('lapLimit', 'room-laps', 'Okrążenia', 'Mniej okrążeń', 'Więcej okrążeń')}
     ${stepper('winningScore', 'room-points', 'Punkty do zwycięstwa', 'Niższy próg punktów', 'Wyższy próg punktów')}
+    ${stepper('rounds', 'room-rounds', 'Rundy', 'Mniej rund', 'Więcej rund')}
   </div><p class="rules-summary" id="rules-summary" hidden></p>`;
   const sync = '<span class="visually-hidden" id="settings-sync" role="status"></span>';
   container.classList.toggle('inline-settings', inline);
@@ -52,7 +60,7 @@ export function roomSettings(
     ? maps + rules + sync
     : `<button class="button wide" id="open-settings" type="button" aria-haspopup="dialog"></button>
       <dialog class="panel settings-dialog" id="controller-settings" aria-labelledby="settings-dialog-title" aria-describedby="settings-hint">
-        <header class="panel-head"><h2 id="settings-dialog-title">Ustawienia wyścigu</h2><button class="button square" id="close-settings" type="button" aria-label="Zamknij" autofocus>${icon('close')}</button></header>
+        <header class="panel-head"><h2 id="settings-dialog-title">Ustawienia gry</h2><button class="button square" id="close-settings" type="button" aria-label="Zamknij" autofocus>${icon('close')}</button></header>
         <div class="panel-body">
           <p class="form-error" id="settings-feedback" role="alert" hidden></p>
           <h3>Trasa</h3>${maps}
@@ -101,7 +109,10 @@ export function roomSettings(
     clearTimeout(timer);
     draft = {};
   };
-  const display = () => ({ ...(pending ?? latest?.settings ?? DEFAULT_SETTINGS), ...draft });
+  const display = () => {
+    const shown = { ...(pending ?? latest?.settings ?? DEFAULT_SETTINGS), ...draft };
+    return { ...shown, rounds: arenaRounds(shown) };
+  };
   const render = (state: Snapshot) => {
     latest = state;
     if (feedback?.dataset.source) feedback.textContent = translateMessage(feedback.dataset.source);
@@ -117,13 +128,17 @@ export function roomSettings(
     // Another administrator changed the rules: their saved version wins over an unsent draft.
     if (next !== signature && !saving) discardDraft();
     signature = next;
-    const shown = display();
+    const shown = display(),
+      arena = isArena(shown),
+      choice = arena ? 'arena' : shown.mapId;
     for (const map of mapButtons) {
-      map.setAttribute('aria-pressed', String(map.dataset.map === shown.mapId));
+      map.setAttribute('aria-pressed', String(map.dataset.map === choice));
       map.disabled = !editable || saving;
     }
     for (const { rule, input, buttons } of steppers) {
       const [min, max] = LIMITS[rule];
+      // Laps and target points belong to races, rounds to the arena.
+      input.parentElement!.hidden = (rule === 'rounds') !== arena;
       if (document.activeElement !== input) input.value = String(shown[rule]);
       input.disabled = !editable;
       buttons[0].disabled = !editable || shown[rule] <= min;
@@ -131,10 +146,12 @@ export function roomSettings(
     }
     container.querySelector<HTMLElement>('.setup-rules')!.hidden = !editor;
     summary.hidden = editor;
-    summary.textContent = t('{laps}, do wygranej {points}', {
-      laps: count('laps', shown.lapLimit),
-      points: count('points', shown.winningScore),
-    });
+    summary.textContent = arena
+      ? t('{rounds}, wygrywa najwięcej punktów', { rounds: count('rounds', shown.rounds) })
+      : t('{laps}, do wygranej {points}', {
+          laps: count('laps', shown.lapLimit),
+          points: count('points', shown.winningScore),
+        });
     const status = saving ? t('Zapisywanie…') : '';
     if (syncStatus.textContent !== status) syncStatus.textContent = status;
     if (!inline) {
@@ -233,7 +250,13 @@ export function roomSettings(
     timer = setTimeout(() => void save(), delay);
     if (latest) render(latest);
   };
-  for (const map of mapButtons) map.onclick = () => change({ mapId: map.dataset.map as MapId });
+  for (const map of mapButtons)
+    map.onclick = () =>
+      change(
+        map.dataset.map === 'arena'
+          ? { mode: 'arena', rounds: display().rounds }
+          : { mode: 'race', mapId: map.dataset.map as MapId },
+      );
   for (const { rule, input, buttons } of steppers) {
     const [min, max] = LIMITS[rule];
     for (const button of buttons)

@@ -5,12 +5,14 @@ import { mountLanguageSwitch } from '../i18n.ts';
 import { app, $, header, toast } from '../core/dom.ts';
 import { api } from '../core/api.ts';
 import { icon } from '../icons.ts';
+import { parseGameMode } from '../../shared/protocol.ts';
+import type { GameMode } from '../../shared/maps.ts';
 import { WEAPONS, type Session, type Weapon } from '../../shared/types.ts';
-async function createGame() {
+async function createGame(mode: GameMode) {
   const button = $<HTMLButtonElement>('#create-room');
   button.disabled = true;
   try {
-    const session = await api<Session>('/api/rooms', {});
+    const session = await api<Session>('/api/rooms', { mode });
     localStorage.setItem('turbo:host:' + session.code, JSON.stringify(session));
     location.href = `/host/${session.code}`;
   } catch (e) {
@@ -35,9 +37,17 @@ export async function home() {
       <section class="home-copy" aria-labelledby="launch-title">
         <h1 id="launch-title">
           <span class="visually-hidden">Turbo Rumble:</span>
-          <span>Wypchnij</span><br /><span>znajomych</span><br /><span>z trasy</span>
+          <span data-mode-text="race"
+            ><span>Wypchnij</span><br /><span>znajomych</span><br /><span>z trasy</span></span
+          ><span data-mode-text="arena" hidden
+            ><span>Zrzuć</span><br /><span>kumpli</span><br /><span>z areny</span></span
+          >
         </h1>
-        <p class="home-lead">
+        <p class="home-lead" data-mode-text="arena" hidden>
+          Ostatnie auto na arenie bierze rundę. Podłoga spada kawałek po kawałku, z góry lecą
+          stemple, a wy macie rakiety.
+        </p>
+        <p class="home-lead" data-mode-text="race">
           Darmowe wyścigi dla 2 do 8 osób. Wszyscy patrzą na ten ekran i sterują telefonami.
         </p>
       </section>
@@ -45,6 +55,16 @@ export async function home() {
         <p class="home-create-hint">
           Nie macie pokoju? Otwórz go na telewizorze lub komputerze, żeby wszyscy widzieli.
         </p>
+        <div class="mode-picker" role="group" aria-label="Tryb gry">
+          <button type="button" class="mode-option" data-mode="race" aria-pressed="true">
+            <img src="/assets/maps/desert.webp" alt="" width="1280" height="720" decoding="async" />
+            <span><b>Wyścig</b><small>Trzy trasy</small></span>
+          </button>
+          <button type="button" class="mode-option" data-mode="arena" aria-pressed="false">
+            <img src="/assets/maps/arena.webp" alt="" width="1280" height="720" decoding="async" />
+            <span><b>Arena</b><small>Ostatnie auto wygrywa</small></span>
+          </button>
+        </div>
         <button class="button cta ink" id="create-room">
           <span>Stwórz pokój</span>${icon('arrow')}
         </button>
@@ -138,11 +158,33 @@ export async function home() {
               .join('')}
           </ul>
           <p class="rules-tip">Spójrz na dach auta, żeby zobaczyć, co wiezie.</p>
+          <div class="rules-text">
+            <h3>Arena</h3>
+            <p>
+              Walczycie o rundy na podłodze, która się rozpada. Taranuj rywali, wpychaj ich pod
+              stemple i piły, kopnij w nich beczkę. Punkt za każdy nokaut, dwa dla ostatniego auta.
+            </p>
+          </div>
         </div>
       </div>
     </dialog>`;
   mountLanguageSwitch(app);
-  $('#create-room').onclick = () => void createGame();
+  const background = mountCinematicBackground(app);
+  let mode: GameMode = 'race';
+  const choose = (next: GameMode) => {
+    mode = next;
+    document.body.dataset.mode = mode;
+    for (const button of app.querySelectorAll<HTMLElement>('.mode-option'))
+      button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+    for (const text of app.querySelectorAll<HTMLElement>('[data-mode-text]'))
+      text.hidden = text.dataset.modeText !== mode;
+    background.show(mode);
+  };
+  for (const button of app.querySelectorAll<HTMLElement>('.mode-option'))
+    button.onclick = () => choose(button.dataset.mode as GameMode);
+  // A link from the press kit or a chat can open the page with the arena already chosen.
+  choose(parseGameMode(new URLSearchParams(location.search).get('mode')) ?? 'race');
+  $('#create-room').onclick = () => void createGame(mode);
   $('#join-form').onsubmit = (e) => {
     e.preventDefault();
     location.href =
@@ -150,6 +192,5 @@ export async function home() {
   };
   $('#open-rules').onclick = () => $<HTMLDialogElement>('#rules').showModal();
   $('#close-rules').onclick = () => $<HTMLDialogElement>('#rules').close();
-  mountCinematicBackground(app);
   mountServerStats(app);
 }

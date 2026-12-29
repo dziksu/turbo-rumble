@@ -152,11 +152,11 @@ export const EN = {
   'Za dużo pokojów. Spróbuj ponownie za minutę.': 'Too many rooms. Try again in a minute.',
   'Nie ma takiego pokoju. Sprawdź kod na ekranie hosta.':
     'There’s no room with that code. Check it on the big screen.',
-  'Wyścig już trwa. Dołącz, gdy host wróci do lobby.':
-    'The race has started. Join when the host returns to the lobby.',
+  'Gra już trwa. Dołącz, gdy host wróci do lobby.':
+    'The game has started. Join when the host returns to the lobby.',
   'Wszystkie 8 miejsc jest zajętych.': 'All 8 seats are taken.',
-  'Wyścig już trwa.': 'The race has already started.',
-  'Ustawienia zmieniasz przed startem.': 'Change settings before the race starts.',
+  'Gra już trwa.': 'The game has already started.',
+  'Ustawienia zmieniasz przed startem.': 'Change settings before the game starts.',
   'Boty dodajesz w lobby.': 'Add bots in the lobby.',
   'Graczy usuwasz w lobby.': 'Remove players in the lobby.',
   'Nieprawidłowa sesja lub pokój wygasł. Dołącz ponownie.':
@@ -204,8 +204,8 @@ export const EN = {
   'Nowy admin': 'New admin',
   'Nikt inny nie jest teraz połączony.': 'Nobody else is connected right now.',
   'Zakończ mecz': 'End match',
-  'Przerywa wyścig wszystkim i wracacie do lobby.':
-    'Stops the race for everyone and takes you all back to the lobby.',
+  'Przerywa grę wszystkim i wracacie do lobby.':
+    'Stops the game for everyone and takes you all back to the lobby.',
   'Przekaż pokój: {name}': 'Make {name} the admin',
   'Ty prowadzisz ten pokój': 'You’re running this room',
   '{name} prowadzi ten pokój': '{name} is running this room',
@@ -214,7 +214,7 @@ export const EN = {
   Zasady: 'Rules',
   Boty: 'Bots',
   '+ Bot': '+ Bot',
-  'Ustawienia wyścigu': 'Race setup',
+  'Ustawienia gry': 'Game setup',
   'Mniej okrążeń': 'Fewer laps',
   'Więcej okrążeń': 'More laps',
   'Niższy próg punktów': 'Fewer points to win',
@@ -276,8 +276,8 @@ export const EN = {
   Odpada: 'Out',
   'Kciuki na przyciski': 'Thumbs on the buttons',
   Pauza: 'Paused',
-  'Główny ekran stracił połączenie. Wyścig ruszy, gdy wróci.':
-    'The main screen lost its connection. The race picks up when it’s back.',
+  'Główny ekran stracił połączenie. Gra ruszy, gdy wróci.':
+    'The main screen lost its connection. The game picks up when it’s back.',
   'Koniec rundy {round}': 'Round {round} is over',
   'Najwięcej punktów w tej rundzie: {name}.': '{name} gained the most.',
   'Za chwilę następna runda.': 'The next round starts in a moment.',
@@ -308,8 +308,8 @@ export const EN = {
   'Przejdź na stronę główną': 'Go to the home page',
   'Nie ma już wolnych miejsc. Możesz oglądać albo wrócić do swojego auta.':
     'All the seats are taken. You can watch, or go back to your own car.',
-  'Wyścig już trwa. Możesz oglądać albo wrócić do swojego auta. Nowe osoby dołączą po meczu.':
-    'The race is already on. You can watch, or go back to your own car. New players can join after the match.',
+  'Gra już trwa. Możesz oglądać albo wrócić do swojego auta. Nowe osoby dołączą po meczu.':
+    'The game is already on. You can watch, or go back to your own car. New players can join after the match.',
   'Najpierw wybierzesz nick. Jeśli to twój powrót do pokoju, odzyskasz swoje auto.':
     'You’ll pick a nickname first. If you’ve already been in this room, you’ll get your old car back.',
   'Łączę z pokojem…': 'Connecting to the room…',
@@ -393,6 +393,48 @@ export const EN = {
   'Stan na {date}, odświeżany co 15 s': 'Updated {date}, refreshes every 15 s',
   '{date}, online: {online}, w wyścigu: {playing}': '{date}, online: {online}, racing: {playing}',
   'Online: {count}': 'Online: {count}',
+  'Nieznany tryb gry.': 'Unknown game mode.',
+  'Tryb gry': 'Game mode',
+  Wyścig: 'Race',
+  'Trzy trasy': 'Three tracks',
+  Arena: 'Arena',
+  'Ostatnie auto wygrywa': 'Last car standing',
+  'Arena · walka do ostatniego auta': 'Arena, last car standing',
+  Zrzuć: 'Knock your',
+  kumpli: 'friends off',
+  'z areny': 'the arena',
+  'Ostatnie auto na arenie bierze rundę. Podłoga spada kawałek po kawałku, z góry lecą stemple, a wy macie rakiety.':
+    'Last car on the floor takes the round. The floor drops away piece by piece, presses slam down, and you’ve all got rockets.',
+  Rundy: 'Rounds',
+  'Mniej rund': 'Fewer rounds',
+  'Więcej rund': 'More rounds',
+  '{rounds}, wygrywa najwięcej punktów': '{rounds}, most points wins',
+  'Start walki': 'Start the fight',
+  'Komplet. Walka rusza za 5 sekund.': 'That’s everyone. The fight starts in 5 seconds.',
+  'Oglądasz. Walka ruszy, gdy wszyscy gracze będą gotowi.':
+    'You’re watching. The fight starts when all the players are ready.',
+  Runda: 'Round',
+  'Runda {round} z {total}': 'Round {round} of {total}',
+  'Ostatni na arenie wygrywa': 'Last one on the floor wins',
+  'Zostaje na arenie. Plus 2 punkty.': 'Last car standing. Plus 2 points.',
+  'Nikt nie został na arenie.': 'Nobody made it.',
+  'Uwaga, stempel': 'Watch out: press coming down',
+  'Uwaga, piła': 'Watch out: saw',
+  'Uwaga, ramię się kręci': 'Watch out: spinning arm',
+  'Zrzut. Trzy rakiety w skrzyni': 'Supply drop: three rockets inside',
+  'Zewnętrzny pierścień spada': 'The outer ring is falling',
+  'Uwaga, płyty znikają': 'Watch out: floor plates dropping',
+  'Został tylko środek': 'Only the middle is left',
+  'Podłoga spada za {seconds} s': 'Floor drops in {seconds} s',
+  eliminuje: 'knocks out',
+  'Punktacja areny': 'Arena standings',
+  Nokauty: 'Knockouts',
+  '{name} cię wyrzuca. Wracasz w następnej rundzie.':
+    '{name} knocked you out. You’ll be back next round.',
+  'Zostajesz na arenie. Plus 2 punkty.': 'You’re the last one standing. Plus 2 points.',
+  'Spychaj, strzelaj i nie spadnij.': 'Shove, shoot and don’t fall off.',
+  'Walczycie o rundy na podłodze, która się rozpada. Taranuj rywali, wpychaj ich pod stemple i piły, kopnij w nich beczkę. Punkt za każdy nokaut, dwa dla ostatniego auta.':
+    'You fight for rounds on a floor that falls apart. Ram your rivals, shove them under presses and saws, or kick a barrel at them. One point per knockout, two for the last car standing.',
 } as const;
 export type Message = keyof typeof EN;
 /** Polish has no dictionary: the source keys are the Polish text. */
@@ -432,6 +474,13 @@ const COUNTS = {
     es: { one: '{n} vuelta', other: '{n} vueltas' },
     fr: { one: '{n} tour', other: '{n} tours' },
     pl: { one: '{n} okrążenie', few: '{n} okrążenia', other: '{n} okrążeń' },
+  },
+  rounds: {
+    en: { one: '{n} round', other: '{n} rounds' },
+    de: { one: '{n} Lauf', other: '{n} Läufe' },
+    es: { one: '{n} ronda', other: '{n} rondas' },
+    fr: { one: '{n} manche', other: '{n} manches' },
+    pl: { one: '{n} runda', few: '{n} rundy', other: '{n} rund' },
   },
   inRounds: {
     en: { one: 'in {n} round', other: 'in {n} rounds' },

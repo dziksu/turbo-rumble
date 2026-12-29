@@ -2,7 +2,7 @@ import { GAME_VERSION } from '../shared/version.ts';
 import { isActivityRange } from '../shared/activity.ts';
 import type { Express, ErrorRequestHandler } from 'express';
 import { networkInterfaces } from 'node:os';
-import { isRecord, type NetworkInfo } from '../shared/protocol.ts';
+import { isRecord, parseGameMode, type NetworkInfo } from '../shared/protocol.ts';
 import type { ServerConfig } from './config.ts';
 import { RoomError, type Room, type RoomRegistry } from './rooms.ts';
 import type { ResultsStore } from './results-store.ts';
@@ -80,7 +80,13 @@ export function registerHttp(
     }
     try {
       if (req.path === '/api/rooms') {
-        res.status(201).json(registry.create().session);
+        const { mode } = isRecord(req.body) ? req.body : {},
+          wanted = mode === undefined ? undefined : parseGameMode(mode);
+        if (wanted === null) {
+          res.status(400).json({ error: 'Nieznany tryb gry.' });
+          return;
+        }
+        res.status(201).json(registry.create(wanted).session);
         return;
       }
       const body: unknown = req.body;

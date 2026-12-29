@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { Race } from '../shared/simulation.ts';
+import { createMatch } from '../shared/create-match.ts';
+import { DEFAULT_SETTINGS, isArena, type GameMode } from '../shared/maps.ts';
+import type { Match } from '../shared/match.ts';
 import type { ActivityCounts } from '../shared/activity.ts';
 import { MAX_PLAYERS } from '../shared/rules.ts';
 import type { Session, ConnectionSession } from '../shared/types.ts';
@@ -8,7 +10,7 @@ import type { HostCommand, ServerStats } from '../shared/protocol.ts';
 export interface Room {
   code: string;
   hostToken: string;
-  race: Race;
+  race: Match;
   players: Map<string, string>;
   playerSockets: Map<string, string>;
   disconnectedSince: Map<string, number>;
@@ -68,7 +70,7 @@ export class RoomRegistry {
     }
     return { players, playingPlayers, activeRooms };
   }
-  create(): { room: Room; session: Session } {
+  create(mode?: GameMode): { room: Room; session: Session } {
     if (this.rooms.size >= this.maxRooms)
       throw new RoomError('Za dużo pokojów. Spróbuj ponownie za minutę.', 429);
     let code: string;
@@ -78,7 +80,10 @@ export class RoomRegistry {
     const room: Room = {
       code,
       hostToken: newToken(),
-      race: new Race(randomBytes(4).readUInt32LE()),
+      race: createMatch(
+        randomBytes(4).readUInt32LE(),
+        mode === 'arena' ? { ...DEFAULT_SETTINGS, mode } : undefined,
+      ),
       players: new Map(),
       playerSockets: new Map(),
       disconnectedSince: new Map(),
@@ -96,7 +101,7 @@ export class RoomRegistry {
     if (!room) throw new RoomError('Nie ma takiego pokoju. Sprawdź kod na ekranie hosta.', 404);
     this.expireDisconnected(room);
     if (!['lobby', 'finished', 'countdown'].includes(room.race.phase))
-      throw new RoomError('Wyścig już trwa. Dołącz, gdy host wróci do lobby.', 409);
+      throw new RoomError('Gra już trwa. Dołącz, gdy host wróci do lobby.', 409);
     if (room.race.cars.size >= MAX_PLAYERS)
       throw new RoomError('Wszystkie 8 miejsc jest zajętych.', 409);
     if (room.race.phase === 'countdown') room.race.lobby();
@@ -170,7 +175,7 @@ export class RoomRegistry {
     let removedSocket: string | undefined;
     switch (command.action) {
       case 'start':
-        this.requireLobby(room, 'Wyścig już trwa.');
+        this.requireLobby(room, 'Gra już trwa.');
         room.race.start();
         room.matchId = randomUUID();
         room.saved = false;
@@ -182,8 +187,11 @@ export class RoomRegistry {
       case 'settings': {
         this.requireLobby(room, 'Ustawienia zmieniasz przed startem.');
         const old = room.race;
-        if (command.settings.mapId !== old.settings.mapId) {
-          const next = new Race(old.seed, command.settings);
+        if (
+          command.settings.mapId !== old.settings.mapId ||
+          isArena(command.settings) !== isArena(old.settings)
+        ) {
+          const next = createMatch(old.seed, command.settings);
           next.adminId = old.adminId;
           for (const car of old.cars.values()) next.addDriver({ ...car, ready: car.bot });
           room.race = next;

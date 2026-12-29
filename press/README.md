@@ -4,6 +4,8 @@ You can use the texts and pictures in this folder to write about Turbo Rumble, s
 
 ![Three cars jumping a river at night, with the Turbo Rumble logo](art/cover-1920x1080.jpg)
 
+**New: arena mode.** Texts, pictures, screenshots and a gameplay clip are in the [arena press kit](arena/README.md).
+
 ## Facts
 
 |             |                                                                                         |

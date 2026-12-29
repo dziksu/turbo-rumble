@@ -9,6 +9,9 @@ import { MAPS, type MapId } from '../shared/maps.ts';
 
 export async function mountMapCheck(app: HTMLElement) {
   const query = new URLSearchParams(location.search);
+  // ?map=arena[&shot=<name or JSON>] stages the arena pictures of the lobby, the menu and the press kit.
+  if (query.get('map') === 'arena')
+    return (await import('./arena-promo.ts')).mountArenaPromo(app, query.get('shot') ?? '');
   const capture = query.get('capture') === '1';
   const mapId = Object.hasOwn(MAPS, query.get('map') ?? '')
     ? (query.get('map') as MapId)
@@ -317,7 +320,7 @@ export async function mountMapCheck(app: HTMLElement) {
       const age = held === null ? ((performance.now() - started) / 1000) * 50 : Number(held);
       if (age > 420) started = performance.now();
       scene.raceTick = 1000 + age;
-      scene.setPieces.setState([{ id: eventId, tick: 1000, variant, destroyed: 0 }], []);
+      scene.setPieces?.setState([{ id: eventId, tick: 1000, variant, destroyed: 0 }], []);
     };
     replay();
     const replayTimer = window.setInterval(replay, 16);

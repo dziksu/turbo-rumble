@@ -1,7 +1,6 @@
 import * as T from 'three';
 import type { BreakableMaterial } from '../shared/breakables.ts';
-import type { MapId } from '../shared/maps.ts';
-import type { Track } from '../shared/track.ts';
+import type { Stage, StageId } from './stage.ts';
 import type { Vec } from '../shared/types.ts';
 
 const CHUNKS = 320,
@@ -16,6 +15,7 @@ const COLORS: Record<BreakableMaterial | 'water' | 'metal', readonly string[]> =
   water: ['#7fd4ea', '#bdeef7', '#4db4d6', '#e8fbff'],
   metal: ['#3a4148', '#ff9b36', '#20262b', '#ffd27b'],
 };
+const SPARKS = ['#fff3c4', '#ffc34a', '#ff8a2c'] as const;
 const DUST: Record<BreakableMaterial | 'water' | 'metal', string> = {
   wood: '#d9c19a',
   plant: '#cfc98c',
@@ -118,7 +118,7 @@ function softDot() {
   return texture;
 }
 const FLOATER_STYLE: Record<
-  MapId,
+  StageId,
   { colors: readonly string[]; drift: [number, number, number]; size: number; alpha: number }
 > = {
   desert: { colors: ['#f4d9a4', '#e5b878'], drift: [7, -0.25, 2.4], size: 0.34, alpha: 0.5 },
@@ -133,6 +133,12 @@ const FLOATER_STYLE: Record<
     drift: [1.1, -1.1, -0.8],
     size: 0.32,
     alpha: 0.75,
+  },
+  arena: {
+    colors: ['#ffb04a', '#ff7a2c', '#ffe09a'],
+    drift: [0.7, 2.1, -0.5],
+    size: 0.24,
+    alpha: 0.8,
   },
 };
 
@@ -154,7 +160,7 @@ export class DebrisEffects {
 
   constructor(
     private readonly scene: T.Scene,
-    private track: Track,
+    private stage: Stage,
   ) {
     this.chunks = new T.InstancedMesh(
       new T.BoxGeometry(1, 1, 1),
@@ -169,16 +175,16 @@ export class DebrisEffects {
     this.air = new PointCloud(FLOATERS, this.texture, 'map-air-particles');
     for (let i = 0; i < CHUNKS; i++) this.chunks.setColorAt(i, this.tint.set('#ffffff'));
     scene.add(this.chunks, this.dust.points, this.air.points);
-    this.setTrack(track);
+    this.setStage(stage);
   }
   private random() {
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
     return this.seed / 4294967296;
   }
-  setTrack(track: Track) {
-    this.track = track;
+  setStage(stage: Stage) {
+    this.stage = stage;
     this.clear();
-    const style = FLOATER_STYLE[track.id];
+    const style = FLOATER_STYLE[stage.id];
     for (let i = 0; i < FLOATERS; i++) {
       this.tint.set(style.colors[i % style.colors.length]).toArray(this.air.color.array, i * 3);
       this.air.size.setX(i, style.size * (0.6 + ((i * 0.37) % 1) * 0.9));
@@ -253,6 +259,23 @@ export class DebrisEffects {
     }
     this.cloud(position, DUST[material], Math.ceil(amount / 3), power * 0.35, velocity);
   }
+  /** Short glowing splinters from steel on steel. */
+  sparks(position: Vec, amount: number, velocity: Vec = { x: 0, y: 4, z: 0 }) {
+    for (let i = 0; i < amount; i++) {
+      const a = this.random() * Math.PI * 2,
+        out = 3 + this.random() * 7;
+      this.chunk(
+        new T.Vector3(position.x, position.y + 0.1, position.z),
+        new T.Vector3(
+          Math.cos(a) * out + velocity.x * this.random(),
+          2 + this.random() * 5 + velocity.y * 0.5,
+          Math.sin(a) * out + velocity.z * this.random(),
+        ),
+        new T.Vector3(0.09, 0.09, 0.45 + this.random() * 0.4),
+        SPARKS[Math.floor(this.random() * SPARKS.length)],
+      );
+    }
+  }
   /** A low ring of dust, for heavy landings and collapses. */
   cloud(position: Vec, color: string, amount: number, power: number, velocity?: Vec) {
     for (let i = 0; i < amount; i++) {
@@ -276,9 +299,9 @@ export class DebrisEffects {
       );
     }
   }
-  /** Tyres throw up loose ground at speed. Paved Aloha Inferno stays clean. */
+  /** Tyres throw up loose ground at speed. Paved Aloha Inferno and the steel arena stay clean. */
   tyreDust(position: T.Vector3, yaw: number, slot: number) {
-    if (this.track.id === 'volcano') return;
+    if (this.stage.id === 'volcano' || this.stage.id === 'arena') return;
     const side = slot % 2 ? 0.6 : -0.6;
     this.puff(
       {
@@ -291,7 +314,7 @@ export class DebrisEffects {
       2.2,
       0.26,
       0.65,
-      this.track.id === 'desert' ? '#e8c48c' : '#c9b083',
+      this.stage.id === 'desert' ? '#e8c48c' : '#c9b083',
     );
   }
   update(dt: number, seconds: number, focus: T.Vector3, showAir: boolean) {
@@ -306,7 +329,7 @@ export class DebrisEffects {
       }
       c.velocity.y -= GRAVITY * dt;
       c.position.addScaledVector(c.velocity, dt);
-      const floor = this.track.surfaceHeight(c.position) + c.size.y / 2;
+      const floor = this.stage.surfaceHeight(c.position) + c.size.y / 2;
       if (c.position.y < floor && c.position.y > floor - 1.2) {
         c.position.y = floor;
         c.velocity.set(c.velocity.x * 0.6, Math.abs(c.velocity.y) * 0.36, c.velocity.z * 0.6);
@@ -343,7 +366,7 @@ export class DebrisEffects {
     this.dust.upload();
     this.air.points.visible = showAir;
     if (!showAir) return;
-    const style = FLOATER_STYLE[this.track.id],
+    const style = FLOATER_STYLE[this.stage.id],
       box = 84;
     const wrap = (v: number) => ((v % box) + box) % box;
     for (let i = 0; i < FLOATERS; i++) {
@@ -354,7 +377,7 @@ export class DebrisEffects {
       this.air.position.setXYZ(
         i,
         focus.x + x,
-        this.track.surfaceHeight(focus) + y + 0.3,
+        this.stage.surfaceHeight(focus) + y + 0.3,
         focus.z + z,
       );
       const edge = Math.min(1, (box / 2 - Math.max(Math.abs(x), Math.abs(z))) / 10);

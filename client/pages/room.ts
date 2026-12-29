@@ -53,7 +53,7 @@ export async function roomPage(code: string) {
         ? t('Nie ma już wolnych miejsc. Możesz oglądać albo wrócić do swojego auta.')
         : ['racing', 'segment', 'paused'].includes(info.phase)
           ? t(
-              'Wyścig już trwa. Możesz oglądać albo wrócić do swojego auta. Nowe osoby dołączą po meczu.',
+              'Gra już trwa. Możesz oglądać albo wrócić do swojego auta. Nowe osoby dołączą po meczu.',
             )
           : t('Najpierw wybierzesz nick. Jeśli to twój powrót do pokoju, odzyskasz swoje auto.');
   };

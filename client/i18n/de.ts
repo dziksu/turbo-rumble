@@ -151,10 +151,10 @@ export const DE: Record<Message, string> = {
     'Zu viele Räume. Versuche es in einer Minute noch einmal.',
   'Nie ma takiego pokoju. Sprawdź kod na ekranie hosta.':
     'Diesen Raum gibt es nicht. Prüfe den Code auf dem großen Bildschirm.',
-  'Wyścig już trwa. Dołącz, gdy host wróci do lobby.':
-    'Das Rennen läuft schon. Du kannst beitreten, sobald alle wieder in der Lobby sind.',
+  'Gra już trwa. Dołącz, gdy host wróci do lobby.':
+    'Das Spiel läuft schon. Du kannst beitreten, sobald alle wieder in der Lobby sind.',
   'Wszystkie 8 miejsc jest zajętych.': 'Alle 8 Plätze sind belegt.',
-  'Wyścig już trwa.': 'Das Rennen läuft schon.',
+  'Gra już trwa.': 'Das Spiel läuft schon.',
   'Ustawienia zmieniasz przed startem.': 'Einstellungen änderst du vor dem Start.',
   'Boty dodajesz w lobby.': 'Bots fügst du in der Lobby hinzu.',
   'Graczy usuwasz w lobby.': 'Spieler entfernst du in der Lobby.',
@@ -203,8 +203,8 @@ export const DE: Record<Message, string> = {
   'Nowy admin': 'Neuer Admin',
   'Nikt inny nie jest teraz połączony.': 'Gerade ist sonst niemand verbunden.',
   'Zakończ mecz': 'Match beenden',
-  'Przerywa wyścig wszystkim i wracacie do lobby.':
-    'Bricht das Rennen für alle ab und bringt euch zurück in die Lobby.',
+  'Przerywa grę wszystkim i wracacie do lobby.':
+    'Bricht das Spiel für alle ab und bringt euch zurück in die Lobby.',
   'Przekaż pokój: {name}': '{name} zum Admin machen',
   'Ty prowadzisz ten pokój': 'Du leitest diesen Raum',
   '{name} prowadzi ten pokój': '{name} leitet diesen Raum',
@@ -213,7 +213,7 @@ export const DE: Record<Message, string> = {
   Zasady: 'Regeln',
   Boty: 'Bots',
   '+ Bot': '+ Bot',
-  'Ustawienia wyścigu': 'Rennen einrichten',
+  'Ustawienia gry': 'Spiel einrichten',
   'Mniej okrążeń': 'Weniger Runden',
   'Więcej okrążeń': 'Mehr Runden',
   'Niższy próg punktów': 'Weniger Punkte zum Sieg',
@@ -275,8 +275,8 @@ export const DE: Record<Message, string> = {
   Odpada: 'Raus',
   'Kciuki na przyciski': 'Daumen auf die Tasten',
   Pauza: 'Pause',
-  'Główny ekran stracił połączenie. Wyścig ruszy, gdy wróci.':
-    'Der Hauptbildschirm hat die Verbindung verloren. Sobald er wieder da ist, geht das Rennen weiter.',
+  'Główny ekran stracił połączenie. Gra ruszy, gdy wróci.':
+    'Der Hauptbildschirm hat die Verbindung verloren. Sobald er wieder da ist, geht das Spiel weiter.',
   'Koniec rundy {round}': 'Lauf {round} ist vorbei',
   'Najwięcej punktów w tej rundzie: {name}.': 'Die meisten Punkte holt {name}.',
   'Za chwilę następna runda.': 'Gleich startet der nächste Lauf.',
@@ -306,8 +306,8 @@ export const DE: Record<Message, string> = {
   'Przejdź na stronę główną': 'Zur Startseite',
   'Nie ma już wolnych miejsc. Możesz oglądać albo wrócić do swojego auta.':
     'Alle Plätze sind belegt. Du kannst zuschauen oder zu deinem eigenen Auto zurückkehren.',
-  'Wyścig już trwa. Możesz oglądać albo wrócić do swojego auta. Nowe osoby dołączą po meczu.':
-    'Das Rennen läuft schon. Du kannst zuschauen oder zu deinem eigenen Auto zurückkehren. Neue Leute können nach dem Match dazukommen.',
+  'Gra już trwa. Możesz oglądać albo wrócić do swojego auta. Nowe osoby dołączą po meczu.':
+    'Das Spiel läuft schon. Du kannst zuschauen oder zu deinem eigenen Auto zurückkehren. Neue Leute können nach dem Match dazukommen.',
   'Najpierw wybierzesz nick. Jeśli to twój powrót do pokoju, odzyskasz swoje auto.':
     'Zuerst wählst du einen Namen. Warst du schon in diesem Raum, bekommst du dein Auto zurück.',
   'Łączę z pokojem…': 'Verbinde mit dem Raum…',
@@ -392,4 +392,46 @@ export const DE: Record<Message, string> = {
   '{date}, online: {online}, w wyścigu: {playing}':
     '{date}, online: {online}, im Rennen: {playing}',
   'Online: {count}': 'Online: {count}',
+  'Nieznany tryb gry.': 'Unbekannter Spielmodus.',
+  'Tryb gry': 'Spielmodus',
+  Wyścig: 'Rennen',
+  'Trzy trasy': 'Drei Strecken',
+  Arena: 'Arena',
+  'Ostatnie auto wygrywa': 'Das letzte Auto gewinnt',
+  'Arena · walka do ostatniego auta': 'Arena, das letzte Auto gewinnt',
+  Zrzuć: 'Wirf deine',
+  kumpli: 'Freunde aus',
+  'z areny': 'der Arena',
+  'Ostatnie auto na arenie bierze rundę. Podłoga spada kawałek po kawałku, z góry lecą stemple, a wy macie rakiety.':
+    'Wer als Letzter auf dem Boden steht, holt den Lauf. Der Boden bricht Stück für Stück weg, Stempel krachen herunter, und ihr habt Raketen.',
+  Rundy: 'Läufe',
+  'Mniej rund': 'Weniger Läufe',
+  'Więcej rund': 'Mehr Läufe',
+  '{rounds}, wygrywa najwięcej punktów': '{rounds}, die meisten Punkte gewinnen',
+  'Start walki': 'Kampf starten',
+  'Komplet. Walka rusza za 5 sekund.': 'Alle da. Der Kampf beginnt in 5 Sekunden.',
+  'Oglądasz. Walka ruszy, gdy wszyscy gracze będą gotowi.':
+    'Du schaust zu. Der Kampf beginnt, sobald alle bereit sind.',
+  Runda: 'Lauf',
+  'Runda {round} z {total}': 'Lauf {round} von {total}',
+  'Ostatni na arenie wygrywa': 'Wer zuletzt steht, gewinnt',
+  'Zostaje na arenie. Plus 2 punkty.': 'Steht als Letzter. Plus 2 Punkte.',
+  'Nikt nie został na arenie.': 'Niemand ist übrig.',
+  'Uwaga, stempel': 'Achtung, Stempel',
+  'Uwaga, piła': 'Achtung, Säge',
+  'Uwaga, ramię się kręci': 'Achtung, Dreharm',
+  'Zrzut. Trzy rakiety w skrzyni': 'Abwurf: drei Raketen in der Kiste',
+  'Zewnętrzny pierścień spada': 'Der äußere Ring fällt',
+  'Uwaga, płyty znikają': 'Achtung, Platten fallen',
+  'Został tylko środek': 'Nur die Mitte ist übrig',
+  'Podłoga spada za {seconds} s': 'Boden fällt in {seconds} s',
+  eliminuje: 'wirft raus',
+  'Punktacja areny': 'Arena-Punktestand',
+  Nokauty: 'Rauswürfe',
+  '{name} cię wyrzuca. Wracasz w następnej rundzie.':
+    '{name} hat dich rausgeworfen. Im nächsten Lauf bist du wieder dabei.',
+  'Zostajesz na arenie. Plus 2 punkty.': 'Du stehst als Letzter. Plus 2 Punkte.',
+  'Spychaj, strzelaj i nie spadnij.': 'Schubsen, schießen, nicht runterfallen.',
+  'Walczycie o rundy na podłodze, która się rozpada. Taranuj rywali, wpychaj ich pod stemple i piły, kopnij w nich beczkę. Punkt za każdy nokaut, dwa dla ostatniego auta.':
+    'Ihr kämpft um Läufe auf einem Boden, der zerfällt. Ramme die anderen, schieb sie unter Stempel und Sägen oder schieß ihnen ein Fass entgegen. Ein Punkt pro Rauswurf, zwei für das letzte Auto.',
 };

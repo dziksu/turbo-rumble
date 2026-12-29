@@ -10,7 +10,7 @@ const copy: Record<Language, Copy> = {
     home: {
       title: 'Turbo Rumble: free racing game for 2 to 8 players',
       description:
-        'Put the race on a TV or computer and steer with your phones. Three tracks, rockets, mines and trees that fall on the road. Free in your browser.',
+        'Put the race on a TV or computer and steer with your phones. Three tracks, an arena, rockets and trees that fall on the road. Free in your browser.',
     },
     author: {
       title: 'Benjamin Rast, creator of Turbo Rumble',
@@ -41,7 +41,7 @@ const copy: Record<Language, Copy> = {
     home: {
       title: 'Turbo Rumble: kostenloses Rennspiel für 2 bis 8 Leute',
       description:
-        'Das Rennen läuft auf dem Fernseher oder Computer, gelenkt wird mit dem Handy. Drei Strecken, Raketen, Minen und umstürzende Bäume. Kostenlos im Browser.',
+        'Das Rennen läuft auf dem Fernseher oder Computer, gelenkt wird mit dem Handy. Drei Strecken, eine Arena, Raketen und umstürzende Bäume. Kostenlos im Browser.',
     },
     author: {
       title: 'Benjamin Rast, Autor von Turbo Rumble',
@@ -72,7 +72,7 @@ const copy: Record<Language, Copy> = {
     home: {
       title: 'Turbo Rumble: juego de carreras gratis para 2 a 8 personas',
       description:
-        'La carrera se ve en la tele o el ordenador y se conduce con el móvil. Tres pistas, cohetes, minas y árboles que caen en la carretera. Gratis en el navegador.',
+        'La carrera se ve en la tele o el ordenador y se conduce con el móvil. Tres pistas, una arena, cohetes y árboles que caen en la carretera. Gratis en el navegador.',
     },
     author: {
       title: 'Benjamin Rast, autor de Turbo Rumble',
@@ -103,7 +103,7 @@ const copy: Record<Language, Copy> = {
     home: {
       title: 'Turbo Rumble\u00a0: jeu de course gratuit pour 2 à 8 personnes',
       description:
-        'La course s’affiche sur la télé ou l’ordinateur et se joue avec les téléphones. Trois pistes, des roquettes, des mines et des arbres qui tombent. Gratuit, dans le navigateur.',
+        'La course s’affiche sur la télé ou l’ordinateur et se joue avec les téléphones. Trois pistes, une arène, des roquettes et des arbres qui tombent. Gratuit, dans le navigateur.',
     },
     author: {
       title: 'Benjamin Rast, auteur de Turbo Rumble',
@@ -134,7 +134,7 @@ const copy: Record<Language, Copy> = {
     home: {
       title: 'Turbo Rumble: darmowe wyścigi dla 2 do 8 graczy',
       description:
-        'Wyścig leci na telewizorze albo komputerze, a sterujecie telefonami. Trzy trasy, rakiety, miny i drzewa, które walą się na drogę. Za darmo w przeglądarce.',
+        'Wyścig leci na telewizorze albo komputerze, a sterujecie telefonami. Trzy trasy, arena, rakiety i drzewa, które walą się na drogę. Za darmo w przeglądarce.',
     },
     author: {
       title: 'Benjamin Rast, autor Turbo Rumble',
