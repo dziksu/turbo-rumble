@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.0](https://github.com/dziksu/turbo-rumble/compare/v1.9.0...v1.10.0) (2026-12-29)
+
+### Features
+
+- **arena:** add an arena mode with Crusher Coliseum and a press kit ([b1ef7c9](https://github.com/dziksu/turbo-rumble/commit/b1ef7c92e12f71cad597cb3c2afebfee507ae03e))
+
 ## [1.9.0](https://github.com/dziksu/turbo-rumble/compare/v1.8.3...v1.9.0) (2026-12-28)
 
 ### Features
