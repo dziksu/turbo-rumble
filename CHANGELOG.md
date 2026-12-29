@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.1](https://github.com/dziksu/turbo-rumble/compare/v1.10.0...v1.10.1) (2026-12-29)
+
+### Bug Fixes
+
+- **home:** show the language switch again and simplify the mode tiles ([1503918](https://github.com/dziksu/turbo-rumble/commit/1503918472009b80d8a35201b0bbb99ec1acaed2))
+
 ## [1.10.0](https://github.com/dziksu/turbo-rumble/compare/v1.9.0...v1.10.0) (2026-12-29)
 
 ### Features
